@@ -231,14 +231,6 @@ const TabsList: Component = () => {
   );
 
   handlers.add(
-    window.electronIPCHandlers.onOpenWhatsappLink((url) => {
-      const activeWebview = getActiveWebviewElement();
-      if (!activeWebview) return;
-      activeWebview.src = url;
-    })
-  );
-
-  handlers.add(
     window.electronIPCHandlers.onOpenTabDevTools(() => {
       const activeWebview = getActiveWebviewElement();
       if (!activeWebview) return;

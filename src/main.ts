@@ -62,6 +62,8 @@ function getSettingWithDefault<Key extends SettingKey>(
 }
 
 let tray: Tray | undefined;
+const pendingWhatsappLinks: string[] = [];
+const whatsappLinkReceivers = new WeakSet<Electron.WebContents>();
 
 // Closing to tray with no tray icon would hide the window with no way to
 // restore it, so the two settings are kept consistent where they are stored.
@@ -144,6 +146,12 @@ function createWindow() {
     icon: mainIcon,
   });
 
+  mainWindow.webContents.on("did-start-navigation", (details) => {
+    if (details.isMainFrame && !details.isSameDocument) {
+      whatsappLinkReceivers.delete(mainWindow.webContents);
+    }
+  });
+
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   } else {
@@ -200,17 +208,26 @@ const singleInstanceLock = app.requestSingleInstanceLock();
 if (!singleInstanceLock) {
   app.exit();
 } else {
-  app.on("second-instance", (_, argv) => {
-    if (BrowserWindow.getAllWindows().length === 0) return;
-
+  ipcMain.on("whatsapp-links-ready", ({ sender, senderFrame }) => {
     const mainWindow = BrowserWindow.getAllWindows()[0];
+    if (
+      !mainWindow ||
+      sender !== mainWindow.webContents ||
+      senderFrame !== sender.mainFrame
+    ) return;
+
+    whatsappLinkReceivers.add(sender);
+    deliverWhatsappLinks(mainWindow);
+  });
+
+  app.on("second-instance", (_, argv) => {
+    queueWhatsappLink(argv);
+    const mainWindow = BrowserWindow.getAllWindows()[0];
+    if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
-
-    if (argv.find((arg) => arg.includes("whatsapp"))) {
-      handleWhatsappLinks(argv);
-    }
+    deliverWhatsappLinks(mainWindow);
   });
 
   app.on("ready", () => {
@@ -222,10 +239,6 @@ if (!singleInstanceLock) {
 
     if (app.isPackaged && getSettingWithDefault("registerProtocol")) {
       app.setAsDefaultProtocolClient("whatsapp");
-    }
-
-    if (process.argv.some((arg) => arg.includes("whatsapp"))) {
-      handleWhatsappLinks(process.argv);
     }
 
     pruneUnusedPartitions(
@@ -338,22 +351,34 @@ if (!singleInstanceLock) {
       }
     });
   });
+
+  queueWhatsappLink(process.argv);
 }
 
-function handleWhatsappLinks(argv: string[]) {
-  const arg = argv.find((arg) => arg.includes("whatsapp"));
+function queueWhatsappLink(argv: string[]) {
+  const arg = argv.find((arg) => /^whatsapp:\/\//i.test(arg));
   if (!arg) return;
 
-  let url = "https://web.whatsapp.com/";
-
-  if (arg.includes("send/?phone")) {
-    url += arg.split("://")[1].replace("/", "");
-  } else if (arg.includes("chat/?code")) {
-    url += "accept?code=" + arg.split("=")[1];
+  const link = URL.parse(arg);
+  if (!link) return;
+  const url = new URL("https://web.whatsapp.com/");
+  const route = link.hostname.toLowerCase();
+  if (route === "send" && link.searchParams.has("phone")) {
+    url.pathname = "/send";
+    url.search = link.search;
+  } else if (route === "chat" && link.searchParams.has("code")) {
+    url.pathname = "/accept";
+    url.search = link.search;
   }
+  pendingWhatsappLinks.push(url.href);
+}
 
-  const mainWindow = BrowserWindow.getAllWindows()[0];
-  mainWindow.webContents.send("open-whatsapp-link", url);
+function deliverWhatsappLinks(mainWindow: BrowserWindow) {
+  const contents = mainWindow.webContents;
+  if (!whatsappLinkReceivers.has(contents)) return;
+  for (const url of pendingWhatsappLinks.splice(0)) {
+    contents.send("open-whatsapp-link", url);
+  }
 }
 
 function pruneUnusedPartitions(
