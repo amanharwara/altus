@@ -1,11 +1,12 @@
 import { render, screen, waitFor } from "@solidjs/testing-library";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { getDefaultTab, type TabStore } from "../src/stores/tabs/common";
 import { installBridge } from "./setup";
 
 // Keep the full application shell; replace only the remote WhatsApp surface.
 vi.mock("../src/components/WebView", () => ({
-  default: (props: { tab: { id: string } }) => <div data-testid={`offline-webview-${props.tab.id}`} />,
+  default: (props: { tab: { id: string } }) => <div id={`webview-${props.tab.id}`} data-testid={`offline-webview-${props.tab.id}`} />,
 }));
 beforeEach(() => vi.resetModules());
 
@@ -35,4 +36,24 @@ it("opens app dialogs from menu events and renders the selected offline tab pane
   expect(await screen.findByRole("dialog", { name: "Theme Manager" })).toBeInTheDocument();
   unmount();
   expect(bridge.listenerCount()).toBe(0);
+});
+
+it("waits for the selected tab to hydrate before accepting a launch link", async () => {
+  const bridge = installBridge();
+  const { promise, resolve } = Promise.withResolvers<TabStore>();
+  vi.mocked(window.electronTabStore.getStore).mockReturnValue(promise);
+  const { default: App } = await import("../src/App");
+  const url = "https://web.whatsapp.com/send?phone=15551234567";
+  bridge.whatsappLinksReady.mockImplementation(() => bridge.emit("onOpenWhatsappLink", url));
+
+  render(() => <App />);
+  expect(bridge.whatsappLinksReady).not.toHaveBeenCalled();
+
+  const first = getDefaultTab();
+  const selected = getDefaultTab();
+  resolve({ tabs: [first, selected], selectedTabId: selected.id, previouslyClosedTab: null });
+  const webview = (await screen.findByTestId(`offline-webview-${selected.id}`)) as HTMLElement & { src?: string };
+  expect(bridge.whatsappLinksReady).toHaveBeenCalledTimes(1);
+  expect(webview.src).toBe(url);
+  expect(screen.getByTestId(`offline-webview-${first.id}`)).not.toHaveProperty("src");
 });

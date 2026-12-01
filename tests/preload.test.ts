@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const electron = vi.hoisted(() => ({
   contextBridge: { exposeInMainWorld: vi.fn() },
-  ipcRenderer: { invoke: vi.fn(async () => "preload-path"), on: vi.fn(), off: vi.fn() },
+  ipcRenderer: { invoke: vi.fn(async () => "preload-path"), on: vi.fn(), off: vi.fn(), send: vi.fn() },
 }));
 vi.mock("electron", () => electron);
 
@@ -30,6 +30,12 @@ it("exposes the preload path and forwards store requests with the correct argume
   const themes = exposed("electronThemeStore") as Window["electronThemeStore"];
   await themes.setThemes([]);
   expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("theme-store-set", "themes", []);
+});
+
+it("signals that the selected tab can receive WhatsApp links", () => {
+  const handlers = exposed("electronIPCHandlers") as Window["electronIPCHandlers"];
+  handlers.whatsappLinksReady();
+  expect(electron.ipcRenderer.send).toHaveBeenCalledExactlyOnceWith("whatsapp-links-ready");
 });
 
 it.each([

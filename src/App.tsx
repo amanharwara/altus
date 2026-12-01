@@ -1,11 +1,16 @@
 import {
   For,
   type Component,
+  createEffect,
   createSignal,
   createResource,
   onCleanup,
 } from "solid-js";
-import { stableTabArray, tabStore } from "./stores/tabs/solid";
+import {
+  getActiveWebviewElement,
+  stableTabArray,
+  tabStore,
+} from "./stores/tabs/solid";
 import WebView from "./components/WebView";
 import TabsList from "./components/TabsList";
 import SettingsDialog from "./components/SettingsDialog";
@@ -39,6 +44,20 @@ const App: Component = () => {
   handlers.add(
     window.electronIPCHandlers.onReloadCustomTitleBar(refetchAppMenu)
   );
+  handlers.add(
+    window.electronIPCHandlers.onOpenWhatsappLink((url) => {
+      const activeWebview = getActiveWebviewElement();
+      if (activeWebview) activeWebview.src = url;
+    })
+  );
+
+  let whatsappLinksReady = false;
+  createEffect(() => {
+    // Tab hydration can finish after the application shell mounts.
+    if (whatsappLinksReady || !getActiveWebviewElement()) return;
+    whatsappLinksReady = true;
+    window.electronIPCHandlers.whatsappLinksReady();
+  });
 
   return (
     <I18NProvider>

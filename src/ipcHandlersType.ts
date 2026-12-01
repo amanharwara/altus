@@ -10,6 +10,7 @@ export type ElectronIPCHandlers = {
   onFirstTab: (callback: () => void) => () => void;
   onLastTab: (callback: () => void) => () => void;
   onOpenWhatsappLink: (callback: (url: string) => void) => () => void;
+  whatsappLinksReady: () => void;
   onReloadCustomTitleBar: (callback: () => void) => () => void;
   onReloadTranslations: (callback: () => void) => () => void;
   onNewChat: (callback: () => void) => () => void;

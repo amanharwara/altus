@@ -15,12 +15,14 @@ export function installBridge() {
     "onLastTab", "onOpenWhatsappLink", "onReloadCustomTitleBar",
     "onReloadTranslations", "onNewChat", "onOpenThemeManager", "onMessageCount", "onNotificationClick",
   ];
-  const handlers = Object.fromEntries(names.map((name) => [name, vi.fn((callback) => {
+  const listenersByName = Object.fromEntries(names.map((name) => [name, vi.fn((callback) => {
     const callbacks = listeners.get(name) ?? new Set();
     callbacks.add(callback);
     listeners.set(name, callbacks);
     return () => callbacks.delete(callback);
-  })])) as unknown as ElectronIPCHandlers;
+  })]));
+  const whatsappLinksReady = vi.fn();
+  const handlers = { ...listenersByName, whatsappLinksReady } as unknown as ElectronIPCHandlers;
   Object.assign(window, {
     electronTabStore: { getStore: vi.fn(async () => TabStoreDefaults()), set: vi.fn(async () => undefined) },
     electronSettingsStore: { getStore: vi.fn(async () => getDefaultSettings()), setSetting: vi.fn(async () => undefined) },
@@ -33,6 +35,7 @@ export function installBridge() {
     platform: "linux",
   });
   return {
+    whatsappLinksReady,
     emit(name: keyof ElectronIPCHandlers, ...args: unknown[]) {
       listeners.get(name)?.forEach((callback) => callback(...args));
     },
