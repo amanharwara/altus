@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { _electron as electron } from "playwright-core";
 
@@ -35,6 +36,21 @@ await writeFile(
   })
 );
 
+// Every launch — including the in-test relaunch of a running instance — uses
+// the same flags. Hosted Linux runners restrict Chromium's unprivileged
+// sandbox setup, and a relaunch that dies during early startup never reaches
+// the single-instance handshake that tells the running app to show its window.
+const launchArgs = (userDataDir) => [
+  `--user-data-dir=${userDataDir}`,
+  ...(process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : []),
+  // Keep WhatsApp and Chromium background traffic offline. This smoke test
+  // exercises the local shell and preload, not WhatsApp or a real account.
+  "--proxy-server=http://127.0.0.1:9",
+  "--proxy-bypass-list=127.0.0.1",
+  "--host-resolver-rules=EXCLUDE 127.0.0.1, MAP * ~NOTFOUND",
+  "--disable-background-networking",
+];
+
 let application;
 let window;
 let fixtureServer;
@@ -45,24 +61,14 @@ const deadline = setTimeout(() => {
   application?.process().kill("SIGKILL");
   console.error("Packaged application smoke test timed out");
   process.exit(1);
-}, 90_000);
+}, 180_000);
 
 try {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   application = await electron.launch({
     executablePath,
-    args: [
-      `--user-data-dir=${profile}`,
-      // Hosted Linux runners restrict Chromium's unprivileged sandbox setup.
-      ...(process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : []),
-      // Keep WhatsApp and Chromium background traffic offline. This smoke test
-      // exercises the local shell and preload, not WhatsApp or a real account.
-      "--proxy-server=http://127.0.0.1:9",
-      "--proxy-bypass-list=127.0.0.1",
-      "--host-resolver-rules=EXCLUDE 127.0.0.1, MAP * ~NOTFOUND",
-      "--disable-background-networking",
-    ],
+    args: launchArgs(profile),
     env,
     timeout: 45_000,
   });
@@ -186,6 +192,125 @@ try {
   assert.equal(await readFile(download.path, "utf8"), contents);
   await window.screenshot({ path: path.join(diagnosticsDir, "startup.png") });
   console.log(`Packaged Altus opened successfully on ${process.platform}-${process.arch}`);
+
+  // Regression (issue #394): with "Start Minimized" enabled the window must
+  // stay hidden in the tray, and launching the app again must reveal it.
+  await application.close();
+  application = null;
+
+  const minimizedProfile = await mkdtemp(path.join(os.tmpdir(), "altus-smoke-minimized-"));
+  try {
+    await writeFile(
+      path.join(minimizedProfile, "settings.json"),
+      JSON.stringify({
+        registerProtocol: { value: false },
+        autoLaunch: { value: false },
+        launchMinimized: { value: true },
+        trayIcon: { value: true },
+        closeToTray: { value: false },
+        exitPrompt: { value: false },
+      })
+    );
+    const minimizedEnv = { ...process.env };
+    delete minimizedEnv.ELECTRON_RUN_AS_NODE;
+    application = await electron.launch({
+      executablePath,
+      args: launchArgs(minimizedProfile),
+      env: minimizedEnv,
+      timeout: 45_000,
+    });
+    application.process().stdout?.on("data", (data) => log.push(String(data)));
+    application.process().stderr?.on("data", (data) => log.push(String(data)));
+    const minimizedWindow = await application.firstWindow({ timeout: 30_000 });
+    minimizedWindow.setDefaultTimeout(30_000);
+
+    // The preload running proves the renderer booted; give the window time to
+    // finish its first paint so a buggy "ready-to-show" would have shown it.
+    await minimizedWindow.waitForFunction(() => typeof globalThis.whatsappPreloadPath === "string");
+    await minimizedWindow.waitForTimeout(2_000);
+    assert.equal(
+      await application.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].isVisible()
+      ),
+      false,
+      "Window must stay hidden in the tray when 'Start Minimized' is enabled"
+    );
+
+    // Launching a second instance hands focus back and must reveal the window.
+    // The relaunch needs the same flags as the first launch: without
+    // --no-sandbox it dies during early startup on hosted Linux runners,
+    // before the single-instance handshake that tells the running app to show
+    // its window. Its output and exit code are asserted so a failing relaunch
+    // surfaces its actual error instead of a missing reveal.
+    const secondInstance = spawn(executablePath, launchArgs(minimizedProfile), {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    secondInstance.stdout?.on("data", (data) =>
+      log.push(`Second instance stdout: ${data}`)
+    );
+    secondInstance.stderr?.on("data", (data) =>
+      log.push(`Second instance stderr: ${data}`)
+    );
+    const secondInstanceExitCode = await new Promise((resolve, reject) => {
+      secondInstance.once("error", reject);
+      secondInstance.once("exit", (exitCode) => resolve(exitCode));
+    });
+    assert.equal(
+      secondInstanceExitCode,
+      0,
+      "The second instance must exit cleanly after handing off to the running app"
+    );
+
+    // Wait for the reveal in the main process. The renderer's visibilityState
+    // cannot detect it: a window created hidden and never shown still reports
+    // "visible", so polling the renderer would pass vacuously.
+    const minimizedNativeWindow = await application.browserWindow(minimizedWindow);
+    await minimizedNativeWindow.evaluate((win) => {
+      if (win.isVisible()) return;
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          win.removeListener("show", onShow);
+          reject(new Error("The hidden window was not shown within 30 seconds"));
+        }, 30_000);
+        function onShow() {
+          clearTimeout(timeout);
+          resolve();
+        }
+        win.once("show", onShow);
+      });
+    });
+    assert.equal(
+      await application.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].isVisible()
+      ),
+      true,
+      "Launching the app again must reveal the hidden window"
+    );
+    console.log("Packaged Altus starts hidden in the tray and is revealed on re-launch");
+  } finally {
+    // Close the app before removing its profile: Chromium keeps files in the
+    // user-data directory open, and Windows refuses to unlink them while the
+    // owning process is alive.
+    const appProcess = application?.process();
+    try {
+      await application?.close();
+    } catch (error) {
+      log.push(`Closing the minimized app failed: ${error}`);
+      appProcess?.kill("SIGKILL");
+    } finally {
+      application = null;
+    }
+    if (appProcess && appProcess.exitCode === null) {
+      await new Promise((resolve) => {
+        const giveUp = setTimeout(resolve, 10_000);
+        appProcess.once("exit", () => {
+          clearTimeout(giveUp);
+          resolve();
+        });
+      });
+    }
+    await rm(minimizedProfile, { recursive: true, force: true, maxRetries: 5 });
+  }
 } catch (error) {
   if (window && !window.isClosed()) {
     await window.screenshot({
