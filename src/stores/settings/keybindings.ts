@@ -1,12 +1,13 @@
 import { z } from "zod";
 
-export type KeybindingCategory = "general" | "tabs";
+export type KeybindingCategory = "general" | "tabs" | "messaging";
 
 export interface KeybindingDefinition {
   id: KeybindingAction;
   category: KeybindingCategory;
   labelKey: string;
   defaultAccelerator: string;
+  allowBareReturn?: boolean;
 }
 
 export const DefaultKeybindings = {
@@ -24,6 +25,8 @@ export const DefaultKeybindings = {
   previousTab: "CmdOrCtrl+Shift+Tab",
   firstTab: "CmdOrCtrl+1",
   lastTab: "CmdOrCtrl+9",
+  sendMessage: "Return",
+  insertNewLine: "Shift+Return",
 } as const;
 
 export type KeybindingAction = keyof typeof DefaultKeybindings;
@@ -44,6 +47,8 @@ export const KeybindingsSchema = z.object({
   previousTab: z.string(),
   firstTab: z.string(),
   lastTab: z.string(),
+  sendMessage: z.string(),
+  insertNewLine: z.string(),
 });
 
 export const KEYBINDING_DEFINITIONS: readonly KeybindingDefinition[] = [
@@ -130,6 +135,20 @@ export const KEYBINDING_DEFINITIONS: readonly KeybindingDefinition[] = [
     category: "tabs",
     labelKey: "Go to Last Tab",
     defaultAccelerator: DefaultKeybindings.lastTab,
+  },
+  {
+    id: "sendMessage",
+    category: "messaging",
+    labelKey: "sendMessage",
+    defaultAccelerator: DefaultKeybindings.sendMessage,
+    allowBareReturn: true,
+  },
+  {
+    id: "insertNewLine",
+    category: "messaging",
+    labelKey: "insertNewLine",
+    defaultAccelerator: DefaultKeybindings.insertNewLine,
+    allowBareReturn: true,
   },
 ];
 
@@ -269,7 +288,8 @@ export function keyboardEventToAccelerator(
     KeyboardEvent,
     "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"
   >,
-  platform: string = "linux"
+  platform: string = "linux",
+  options?: { allowBareReturn?: boolean }
 ): KeybindingCaptureResult {
   if (MODIFIER_KEYS.has(event.key)) {
     return { error: "modifier-only" };
@@ -294,13 +314,15 @@ export function keyboardEventToAccelerator(
   if (event.shiftKey) modifiers.push("Shift");
 
   const isFunctionKey = FUNCTION_KEY_RE.test(key);
+  const isBareReturnAllowed =
+    options?.allowBareReturn === true && key === "Return";
   const isPrintableKey =
     /^[A-Z0-9]$/.test(key) ||
     ALLOWED_PUNCTUATION.has(key) ||
     key === "Space" ||
     key === "Plus";
 
-  if (modifiers.length === 0 && !isFunctionKey) {
+  if (modifiers.length === 0 && !isFunctionKey && !isBareReturnAllowed) {
     return { error: "needs-modifier" };
   }
 
@@ -338,6 +360,9 @@ export function formatAcceleratorForDisplay(
       if (lower === "shift") return "Shift";
       if (lower === "super" || lower === "meta") {
         return isMac ? "Cmd" : "Super";
+      }
+      if (lower === "return" || lower === "enter") {
+        return "Enter";
       }
       return part;
     })
@@ -382,7 +407,7 @@ export function normalizeAcceleratorForComparison(
     } else if (lower === "super" || lower === "meta") {
       modifiers.push("super");
     } else {
-      key = lower;
+      key = lower === "enter" ? "return" : lower;
     }
   }
 
@@ -416,4 +441,83 @@ export function findConflictingAction(
     }
   }
   return null;
+}
+
+export interface ElectronInputLike {
+  type: string;
+  key: string;
+  code: string;
+  shift: boolean;
+  control: boolean;
+  alt: boolean;
+  meta: boolean;
+}
+
+export type MessagingInputAction =
+  | "pass"
+  | "send-message"
+  | "insert-new-line"
+  | "block";
+
+export function resolveMessagingInputAction(
+  input: ElectronInputLike,
+  keybindings: Pick<Keybindings, "sendMessage" | "insertNewLine">,
+  platform: string = "linux"
+): MessagingInputAction {
+  if (input.type !== "keyDown") {
+    return "pass";
+  }
+
+  const sendNorm = normalizeAcceleratorForComparison(
+    keybindings.sendMessage,
+    platform
+  );
+  const newLineNorm = normalizeAcceleratorForComparison(
+    keybindings.insertNewLine,
+    platform
+  );
+
+  // When both messaging shortcuts are at their native WhatsApp defaults,
+  // don't intercept any input.
+  if (sendNorm === "return" && newLineNorm === "shift+return") {
+    return "pass";
+  }
+
+  const captured = keyboardEventToAccelerator(
+    {
+      key: input.key,
+      code: input.code,
+      ctrlKey: input.control,
+      metaKey: input.meta,
+      altKey: input.alt,
+      shiftKey: input.shift,
+    },
+    platform,
+    { allowBareReturn: true }
+  );
+
+  if ("error" in captured) {
+    return "pass";
+  }
+
+  const inputNorm = normalizeAcceleratorForComparison(
+    captured.accelerator,
+    platform
+  );
+
+  if (newLineNorm && inputNorm === newLineNorm) {
+    return inputNorm === "shift+return" ? "pass" : "insert-new-line";
+  }
+
+  if (sendNorm && inputNorm === sendNorm) {
+    return inputNorm === "return" ? "pass" : "send-message";
+  }
+
+  // Prevent bare Enter from triggering WhatsApp's built-in send when
+  // Send Message has been reassigned or unbound.
+  if (inputNorm === "return" && sendNorm !== "return") {
+    return "block";
+  }
+
+  return "pass";
 }

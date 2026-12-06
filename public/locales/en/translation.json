@@ -65,8 +65,6 @@
   "rememberWindowSizeDescription": "When enabled, Altus will remember the size of the window from previous use",
   "rememberWindowPosition": "Remember Window Position",
   "rememberWindowPositionDescription": "When enabled, Altus will remember the position of the window from previous use",
-  "preventEnter": "Prevent sending message on Enter",
-  "preventEnterDescription": "When enabled, pressing Enter while typing will not send the message and add a new line instead",
   "customTitlebar": "Use custom titlebar",
   "customTitlebarDescription": "When enabled, Altus will use a custom titlebar instead of the one provided by the system. (NOTE: Requires a restart for changes to apply.)",
   "autoHideMenuBar": "Auto-hide Menu Bar",
@@ -117,6 +115,9 @@
   "resetAllShortcuts": "Reset All",
   "shortcutNeedsModifier": "Include a modifier key (Ctrl, Alt, Shift, or Cmd) or use a function key.",
   "shortcutConflict": "Already assigned to",
+  "shortcutCategoryMessaging": "Messaging",
   "shortcutCategoryGeneral": "General",
-  "shortcutCategoryTabs": "Tabs"
+  "shortcutCategoryTabs": "Tabs",
+  "sendMessage": "Send Message",
+  "insertNewLine": "Insert New Line"
 }

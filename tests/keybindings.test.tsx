@@ -11,6 +11,7 @@ import {
   getDefaultKeybindings,
   keyboardEventToAccelerator,
   normalizeKeybindings,
+  resolveMessagingInputAction,
 } from "../src/stores/settings/keybindings";
 import { installBridge } from "./setup";
 
@@ -125,6 +126,35 @@ describe("keybindings utilities", () => {
         "darwin"
       )
     ).toEqual({ accelerator: "CmdOrCtrl+Alt+T" });
+
+    expect(
+      keyboardEventToAccelerator(
+        {
+          key: "Enter",
+          code: "Enter",
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+        },
+        "linux"
+      )
+    ).toEqual({ error: "needs-modifier" });
+
+    expect(
+      keyboardEventToAccelerator(
+        {
+          key: "Enter",
+          code: "Enter",
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+        },
+        "linux",
+        { allowBareReturn: true }
+      )
+    ).toEqual({ accelerator: "Return" });
   });
 
   it("formats accelerators for display and detects conflicts", () => {
@@ -133,6 +163,13 @@ describe("keybindings utilities", () => {
     );
     expect(formatAcceleratorForDisplay("CmdOrCtrl+Alt+T", "darwin")).toBe(
       "Cmd + Option + T"
+    );
+    expect(formatAcceleratorForDisplay("Return", "linux")).toBe("Enter");
+    expect(formatAcceleratorForDisplay("Shift+Return", "linux")).toBe(
+      "Shift + Enter"
+    );
+    expect(formatAcceleratorForDisplay("Ctrl+Return", "darwin")).toBe(
+      "Ctrl + Enter"
     );
     expect(formatAcceleratorForDisplay("", "linux")).toBe("");
 
@@ -147,6 +184,65 @@ describe("keybindings utilities", () => {
     expect(
       findConflictingAction(bindings, "startNewChat", "CmdOrCtrl+N", "linux")
     ).toBeNull();
+  });
+
+  it("resolves messaging input actions for default, migrated, swapped, and unbound shortcuts", () => {
+    const enterDown = {
+      type: "keyDown",
+      key: "Enter",
+      code: "Enter",
+      shift: false,
+      control: false,
+      alt: false,
+      meta: false,
+    };
+    const ctrlEnterDown = { ...enterDown, control: true };
+    const shiftEnterDown = { ...enterDown, shift: true };
+
+    // Native defaults pass through without interception.
+    expect(
+      resolveMessagingInputAction(enterDown, DefaultKeybindings, "linux")
+    ).toBe("pass");
+    expect(
+      resolveMessagingInputAction(shiftEnterDown, DefaultKeybindings, "linux")
+    ).toBe("pass");
+
+    // Migrated preventEnter behavior: Enter inserts new line, Ctrl+Enter sends.
+    const migrated = { sendMessage: "Ctrl+Return", insertNewLine: "Return" };
+    expect(resolveMessagingInputAction(enterDown, migrated, "linux")).toBe(
+      "insert-new-line"
+    );
+    expect(resolveMessagingInputAction(ctrlEnterDown, migrated, "linux")).toBe(
+      "send-message"
+    );
+    expect(resolveMessagingInputAction(ctrlEnterDown, migrated, "darwin")).toBe(
+      "send-message"
+    );
+    expect(
+      resolveMessagingInputAction(
+        { ...enterDown, type: "keyUp" },
+        migrated,
+        "linux"
+      )
+    ).toBe("pass");
+
+    // Swapped: Shift+Enter sends, Enter inserts new line.
+    const swapped = { sendMessage: "Shift+Return", insertNewLine: "Return" };
+    expect(resolveMessagingInputAction(shiftEnterDown, swapped, "linux")).toBe(
+      "send-message"
+    );
+    expect(resolveMessagingInputAction(enterDown, swapped, "linux")).toBe(
+      "insert-new-line"
+    );
+
+    // Unbound sendMessage blocks bare Enter so WhatsApp does not send.
+    const unboundSend = { sendMessage: "", insertNewLine: "Shift+Return" };
+    expect(resolveMessagingInputAction(enterDown, unboundSend, "linux")).toBe(
+      "block"
+    );
+    expect(
+      resolveMessagingInputAction(shiftEnterDown, unboundSend, "linux")
+    ).toBe("pass");
   });
 });
 
@@ -251,6 +347,48 @@ describe("keyboard shortcuts settings page", () => {
     expect(window.electronSettingsStore.setSetting).toHaveBeenLastCalledWith(
       "keybindings",
       DefaultKeybindings
+    );
+  });
+
+  it("removes preventEnter from general settings and allows binding Enter and Ctrl+Enter for messaging", async () => {
+    const { default: SettingsDialog } = await import(
+      "../src/components/SettingsDialog"
+    );
+
+    render(() => {
+      const [open, setOpen] = createSignal(true);
+      return <SettingsDialog isOpen={open} setIsOpen={setOpen} />;
+    });
+
+    await screen.findByRole("switch", { name: /trayIcon/ });
+    expect(
+      screen.queryByRole("switch", { name: /preventEnter/ })
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("tab", { name: "keyboardShortcuts" })
+    );
+
+    const sendShortcut = screen.getByRole("button", {
+      name: /sendMessage: Enter/,
+    });
+    const newLineShortcut = screen.getByRole("button", {
+      name: /insertNewLine: Shift \+ Enter/,
+    });
+
+    await userEvent.click(sendShortcut);
+    fireEvent.keyDown(window, { key: "Enter", code: "Enter", ctrlKey: true });
+    expect(sendShortcut).toHaveTextContent("Ctrl + Enter");
+
+    await userEvent.click(newLineShortcut);
+    fireEvent.keyDown(window, { key: "Enter", code: "Enter" });
+    expect(newLineShortcut).toHaveTextContent("Enter");
+    expect(window.electronSettingsStore.setSetting).toHaveBeenLastCalledWith(
+      "keybindings",
+      expect.objectContaining({
+        sendMessage: "CmdOrCtrl+Return",
+        insertNewLine: "Return",
+      })
     );
   });
 });

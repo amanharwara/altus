@@ -22,6 +22,7 @@ import {
 } from "../stores/settings/keybindings";
 
 const CATEGORIES: readonly { id: KeybindingCategory; labelKey: string }[] = [
+  { id: "messaging", labelKey: "shortcutCategoryMessaging" },
   { id: "general", labelKey: "shortcutCategoryGeneral" },
   { id: "tabs", labelKey: "shortcutCategoryTabs" },
 ];
@@ -61,7 +62,12 @@ const KeyboardShortcutsSettings: Component<{
         return;
       }
 
-      const result = keyboardEventToAccelerator(event, window.platform);
+      const activeDef = KEYBINDING_DEFINITIONS.find(
+        (item) => item.id === activeAction
+      );
+      const result = keyboardEventToAccelerator(event, window.platform, {
+        allowBareReturn: activeDef?.allowBareReturn,
+      });
       if ("error" in result) {
         if (result.error === "modifier-only") {
           return;

@@ -28,7 +28,10 @@ import {
   SettingKey,
   Settings,
 } from "./stores/settings/common";
-import { normalizeKeybindings } from "./stores/settings/keybindings";
+import {
+  normalizeKeybindings,
+  resolveMessagingInputAction,
+} from "./stores/settings/keybindings";
 import AutoLaunch from "auto-launch";
 import electronDl from "electron-dl";
 import contextMenu from "electron-context-menu";
@@ -351,30 +354,44 @@ if (!singleInstanceLock) {
       });
     }
 
-    webContents.on("before-input-event", (event, input) => {
-      if (getSettingWithDefault("preventEnter")) {
-        if (input.key === "Enter" && !input.shift && !input.control) {
+    if (webContents.getType() === "webview") {
+      let bypassNextSyntheticInput = false;
+      webContents.on("before-input-event", (event, input) => {
+        if (bypassNextSyntheticInput && input.type === "keyDown") {
+          bypassNextSyntheticInput = false;
+          return;
+        }
+
+        const keybindings = normalizeKeybindings(
+          getSettingWithDefault("keybindings")
+        );
+        const action = resolveMessagingInputAction(
+          input,
+          keybindings,
+          process.platform
+        );
+
+        if (action === "insert-new-line") {
+          bypassNextSyntheticInput = true;
           webContents.sendInputEvent({
             keyCode: "Shift+Return",
             type: "keyDown",
           });
           event.preventDefault();
-          return;
-        }
-
-        if (input.key === "Enter" && input.control) {
-          try {
-            webContents.executeJavaScript(
-              `document.querySelector('button[aria-label="Send"]').click()`
-            );
-          } catch (error) {
-            console.error(error);
-          }
+        } else if (action === "send-message") {
+          webContents
+            .executeJavaScript(
+              `document.querySelector('button[aria-label="Send"]')?.click()`
+            )
+            .catch((error) => {
+              console.error(error);
+            });
           event.preventDefault();
-          return;
+        } else if (action === "block") {
+          event.preventDefault();
         }
-      }
-    });
+      });
+    }
   });
 
   queueWhatsappLink(process.argv);
