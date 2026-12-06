@@ -64,17 +64,21 @@ Please make sure that you provide a helpful description of your feature request.
 
 ## Screenshots
 
-### First Start
+### Chat
 
-![Altus First Start](./img/Altus-First-Start.png)
+![Altus chat view in dark mode](docs/screenshots/chat.png)
 
-### Default Theme
+### Settings
 
-![Altus Default Theme](./img/Altus-Default-Theme.png)
+![Altus settings with customizable keyboard shortcuts](docs/screenshots/settings.png)
 
-### "Dark Plus" Theme
+### Theme Editor
 
-![Altus Dark Theme](./img/Altus-Dark-Theme.png)
+![Altus theme editor with preset and custom color options](docs/screenshots/theme-editor.png)
+
+### Tab Settings
+
+![Altus tab settings for account name, theme, notifications and permissions](docs/screenshots/tab-settings.png)
 
 ## Acknowledgements
 
