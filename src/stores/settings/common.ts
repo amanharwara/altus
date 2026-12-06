@@ -1,5 +1,10 @@
 import { languages } from "../../i18n/langauges.config";
 import { z } from "zod";
+import {
+  DefaultKeybindings,
+  KeybindingsSchema,
+  getDefaultKeybindings,
+} from "./keybindings";
 
 const SettingsSchema = z.object({
   tabBar: z.object({ value: z.boolean() }),
@@ -9,7 +14,6 @@ const SettingsSchema = z.object({
   tabClosePrompt: z.object({ value: z.boolean() }),
   closeToTray: z.object({ value: z.boolean() }),
   exitPrompt: z.object({ value: z.boolean() }),
-  preventEnter: z.object({ value: z.boolean() }),
   notificationBadge: z.object({ value: z.boolean() }),
   launchMinimized: z.object({ value: z.boolean() }),
   autoLaunch: z.object({ value: z.boolean() }),
@@ -21,6 +25,7 @@ const SettingsSchema = z.object({
   rememberWindowSize: z.object({ value: z.boolean() }),
   rememberWindowPosition: z.object({ value: z.boolean() }),
   language: z.object({ value: z.enum(languages) }),
+  keybindings: z.object({ value: KeybindingsSchema }),
 });
 
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -37,7 +42,6 @@ export const DefaultSettingValues = {
   tabClosePrompt: true,
   closeToTray: false,
   exitPrompt: false,
-  preventEnter: false,
   notificationBadge: true,
   launchMinimized: false,
   autoLaunch: false,
@@ -49,6 +53,7 @@ export const DefaultSettingValues = {
   rememberWindowSize: false,
   rememberWindowPosition: false,
   language: "en",
+  keybindings: DefaultKeybindings,
 } as const satisfies { [Key in SettingKey]: Settings[Key]["value"] };
 
 export const getDefaultSettings = (): Settings => ({
@@ -59,7 +64,6 @@ export const getDefaultSettings = (): Settings => ({
   tabClosePrompt: { value: DefaultSettingValues.tabClosePrompt },
   closeToTray: { value: DefaultSettingValues.closeToTray },
   exitPrompt: { value: DefaultSettingValues.exitPrompt },
-  preventEnter: { value: DefaultSettingValues.preventEnter },
   notificationBadge: { value: DefaultSettingValues.notificationBadge },
   launchMinimized: { value: DefaultSettingValues.launchMinimized },
   autoLaunch: { value: DefaultSettingValues.autoLaunch },
@@ -73,6 +77,7 @@ export const getDefaultSettings = (): Settings => ({
     value: DefaultSettingValues.rememberWindowPosition,
   },
   language: { value: DefaultSettingValues.language },
+  keybindings: { value: getDefaultKeybindings() },
 });
 
 export type ElectronSettingsStoreIpcApi = {

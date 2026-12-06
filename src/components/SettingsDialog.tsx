@@ -1,24 +1,43 @@
-import { Dialog, TextField } from "@kobalte/core";
-import { Accessor, Component, Setter, useContext } from "solid-js";
+import { Dialog, Tabs, TextField } from "@kobalte/core";
+import { Accessor, Component, Setter, createSignal, useContext } from "solid-js";
 import CloseIcon from "../icons/CloseIcon";
 import { getSettingValue, setSettingValue } from "../stores/settings/solid";
 import { StyledSwitch } from "./StyledSwitch";
 import StyledSelect from "./StyledSelect";
 import { I18NContext } from "../i18n/solid";
+import KeyboardShortcutsSettings from "./KeyboardShortcutsSettings";
 
 const SettingsDialog: Component<{
   isOpen: Accessor<boolean>;
   setIsOpen: Setter<boolean>;
 }> = (props) => {
   const { t } = useContext(I18NContext);
+  const [activePage, setActivePage] = createSignal<"general" | "keybindings">(
+    "general"
+  );
+  const [isRecordingShortcut, setIsRecordingShortcut] = createSignal(false);
 
   return (
-    <Dialog.Root open={props.isOpen()} onOpenChange={props.setIsOpen}>
+    <Dialog.Root
+      open={props.isOpen()}
+      onOpenChange={(open) => {
+        if (!open) {
+          setIsRecordingShortcut(false);
+          setActivePage("general");
+        }
+        props.setIsOpen(open);
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay class="fixed inset-0 z-50 bg-black/30" />
         <div class="fixed inset-0 z-50 flex items-center justify-center">
           <Dialog.Content
-            class="flex flex-col z-50 bg-zinc-800 text-white border rounded border-zinc-600 min-w-[30rem] px-3.5 pt-3 pb-2 max-w-[min(calc(100vw_-_1rem),32rem)] max-h-[70vh] overflow-hidden"
+            class="flex flex-col z-50 bg-zinc-800 text-white border rounded border-zinc-600 min-w-[34rem] px-3.5 pt-3 pb-2 max-w-[min(calc(100vw_-_1rem),38rem)] max-h-[75vh] overflow-hidden"
+            onEscapeKeyDown={(event) => {
+              if (isRecordingShortcut()) {
+                event.preventDefault();
+              }
+            }}
             onPointerDownOutside={(event) => {
               if (
                 (event.target as HTMLElement).closest(
@@ -29,13 +48,39 @@ const SettingsDialog: Component<{
               }
             }}
           >
-            <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center justify-between mb-2">
               <Dialog.Title class="font-semibold">{t("Settings")}</Dialog.Title>
               <Dialog.CloseButton class="p-1 bg-zinc-700/50 hover:bg-zinc-600 rounded outline-hidden border border-transparent focus:border-zinc-300">
                 <CloseIcon class="w-4 h-4" />
               </Dialog.CloseButton>
             </div>
-            <Dialog.Description class="overflow-y-auto">
+            <Dialog.Description class="flex flex-col min-h-0 grow overflow-hidden">
+              <Tabs.Root
+                value={activePage()}
+                onChange={(value) => {
+                  setIsRecordingShortcut(false);
+                  setActivePage(value as "general" | "keybindings");
+                }}
+                class="flex flex-col min-h-0 grow overflow-hidden"
+              >
+                <Tabs.List class="flex gap-1 border-b border-zinc-700 pb-2 mb-2 shrink-0">
+                  <Tabs.Trigger
+                    value="general"
+                    class="px-3 py-1.5 text-sm rounded outline-hidden text-zinc-300 hover:bg-zinc-700/50 hover:text-white ui-selected:bg-zinc-700 ui-selected:text-white ui-selected:font-medium focus-visible:ring-1 focus-visible:ring-zinc-300"
+                  >
+                    {t("generalSettings")}
+                  </Tabs.Trigger>
+                  <Tabs.Trigger
+                    value="keybindings"
+                    class="px-3 py-1.5 text-sm rounded outline-hidden text-zinc-300 hover:bg-zinc-700/50 hover:text-white ui-selected:bg-zinc-700 ui-selected:text-white ui-selected:font-medium focus-visible:ring-1 focus-visible:ring-zinc-300"
+                  >
+                    {t("keyboardShortcuts")}
+                  </Tabs.Trigger>
+                </Tabs.List>
+                <Tabs.Content
+                  value="general"
+                  class="overflow-y-auto min-h-0 grow pr-1"
+                >
               <div class="py-2.5">
                 <StyledSwitch
                   checked={getSettingValue("trayIcon")}
@@ -215,22 +260,6 @@ const SettingsDialog: Component<{
               </div>
               <div class="py-2.5">
                 <StyledSwitch
-                  checked={getSettingValue("preventEnter")}
-                  onChange={(checked) =>
-                    setSettingValue("preventEnter", checked)
-                  }
-                  class="items-start"
-                >
-                  <div class="flex flex-col gap-1.5">
-                    <div class="font-semibold">{t("preventEnter")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
-                      {t("preventEnterDescription")}
-                    </div>
-                  </div>
-                </StyledSwitch>
-              </div>
-              <div class="py-2.5">
-                <StyledSwitch
                   defaultChecked={getSettingValue("customTitlebar")}
                   onChange={(checked) =>
                     window.electronSettingsStore.setSetting(
@@ -303,6 +332,16 @@ const SettingsDialog: Component<{
                   />
                 </TextField.Root>
               </div>
+                </Tabs.Content>
+                <Tabs.Content
+                  value="keybindings"
+                  class="overflow-y-auto min-h-0 grow pr-1"
+                >
+                  <KeyboardShortcutsSettings
+                    onRecordingChange={setIsRecordingShortcut}
+                  />
+                </Tabs.Content>
+              </Tabs.Root>
             </Dialog.Description>
           </Dialog.Content>
         </div>
