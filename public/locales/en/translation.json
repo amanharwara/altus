@@ -106,5 +106,17 @@
   "Exit": "Exit",
   "Cancel": "Cancel",
   "Are you sure you want to exit?": "Are you sure you want to exit?",
-  "Pick color": "Pick color"
+  "Pick color": "Pick color",
+  "generalSettings": "General",
+  "keyboardShortcuts": "Keyboard Shortcuts",
+  "keyboardShortcutsDescription": "Click a shortcut and press a new key combination to change it. Press Escape to cancel.",
+  "pressShortcut": "Press shortcut...",
+  "unbound": "Unbound",
+  "clearShortcut": "Clear",
+  "resetShortcut": "Reset",
+  "resetAllShortcuts": "Reset All",
+  "shortcutNeedsModifier": "Include a modifier key (Ctrl, Alt, Shift, or Cmd) or use a function key.",
+  "shortcutConflict": "Already assigned to",
+  "shortcutCategoryGeneral": "General",
+  "shortcutCategoryTabs": "Tabs"
 }

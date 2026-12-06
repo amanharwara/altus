@@ -28,6 +28,7 @@ import {
   SettingKey,
   Settings,
 } from "./stores/settings/common";
+import { normalizeKeybindings } from "./stores/settings/keybindings";
 import AutoLaunch from "auto-launch";
 import electronDl from "electron-dl";
 import contextMenu from "electron-context-menu";
@@ -75,8 +76,23 @@ function applySettingIntent(settings: Settings, key: SettingKey): Settings {
 }
 
 function applySettingInvariants(settings: Settings): Settings {
-  if (settings.trayIcon.value || !settings.closeToTray.value) return settings;
-  return { ...settings, closeToTray: { value: false } };
+  let next = settings;
+  if (!next.trayIcon.value && next.closeToTray.value) {
+    next = { ...next, closeToTray: { value: false } };
+  }
+  const normalizedKeybindings = normalizeKeybindings(next.keybindings?.value);
+  const currentKeybindings = next.keybindings?.value;
+  const needsKeybindingsRepair =
+    !currentKeybindings ||
+    Object.keys(normalizedKeybindings).some(
+      (key) =>
+        currentKeybindings[key as keyof typeof normalizedKeybindings] !==
+        normalizedKeybindings[key as keyof typeof normalizedKeybindings]
+    );
+  if (needsKeybindingsRepair) {
+    next = { ...next, keybindings: { value: normalizedKeybindings } };
+  }
+  return next;
 }
 
 const iconsPath = path.join(__dirname, "assets", "icons");
@@ -496,6 +512,9 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
       if (settings.trayIcon.value !== previous.trayIcon.value) {
         toggleTray(mainWindow, settings.trayIcon.value);
       }
+      if (key === "keybindings") {
+        refreshApplicationMenu(mainWindow);
+      }
 
       return settings;
     }
@@ -687,6 +706,12 @@ function getCloneableMenuItem(item: MenuItem): CloneableMenuItem {
   return cloneableItem;
 }
 
+function refreshApplicationMenu(mainWindow: BrowserWindow) {
+  const menu = getLocalizedMainMenu();
+  Menu.setApplicationMenu(menu);
+  mainWindow.webContents.send("reload-custom-title-bar");
+}
+
 async function initializeI18N(mainWindow: BrowserWindow) {
   electronI18N.setLanguageChangeCallback((language) => {
     electronSettingsStore.set("language", {
@@ -695,9 +720,7 @@ async function initializeI18N(mainWindow: BrowserWindow) {
   });
 
   electronI18N.setLanguageLoadedCallback(() => {
-    const menu = getLocalizedMainMenu();
-    Menu.setApplicationMenu(menu);
-    mainWindow.webContents.send("reload-custom-title-bar");
+    refreshApplicationMenu(mainWindow);
     mainWindow.webContents.send("reload-translations");
   });
 
@@ -724,6 +747,7 @@ Thanks to: vednoc for Dark WhatsApp theme.
 ${versionInfo}`;
 
 function getLocalizedMainMenu() {
+  const keybindings = normalizeKeybindings(getSettingWithDefault("keybindings"));
   const menuTemplate: (
     | Electron.MenuItemConstructorOptions
     | Electron.MenuItem
@@ -733,6 +757,7 @@ function getLocalizedMainMenu() {
       submenu: [
         {
           label: electronI18N.t("Start &New Chat"),
+          accelerator: keybindings.startNewChat || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("new-chat");
@@ -747,7 +772,7 @@ function getLocalizedMainMenu() {
         {
           label: electronI18N.t("&Quit"),
           id: "quit",
-          accelerator: "CmdOrCtrl+Q",
+          accelerator: keybindings.quit || undefined,
           acceleratorWorksWhenHidden: false,
           click: quitApp,
         },
@@ -813,7 +838,7 @@ function getLocalizedMainMenu() {
       submenu: [
         {
           label: electronI18N.t("Add New Tab"),
-          accelerator: "CmdOrCtrl+T",
+          accelerator: keybindings.addNewTab || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("add-new-tab");
@@ -822,7 +847,7 @@ function getLocalizedMainMenu() {
         },
         {
           label: electronI18N.t("Edit Active Tab"),
-          accelerator: "CmdOrCtrl+E",
+          accelerator: keybindings.editActiveTab || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("edit-active-tab");
@@ -831,7 +856,7 @@ function getLocalizedMainMenu() {
         },
         {
           label: electronI18N.t("Close Active Tab"),
-          accelerator: "CmdOrCtrl+W",
+          accelerator: keybindings.closeActiveTab || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("close-active-tab");
@@ -840,7 +865,7 @@ function getLocalizedMainMenu() {
         },
         {
           label: electronI18N.t("Open Tab DevTools"),
-          accelerator: "CmdOrCtrl+Shift+D",
+          accelerator: keybindings.openTabDevTools || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("open-tab-devtools");
@@ -849,7 +874,7 @@ function getLocalizedMainMenu() {
         },
         {
           label: electronI18N.t("Restore Tab"),
-          accelerator: "CmdOrCtrl+Shift+T",
+          accelerator: keybindings.restoreTab || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("restore-tab");
@@ -861,7 +886,7 @@ function getLocalizedMainMenu() {
         },
         {
           label: electronI18N.t("Go to Next Tab"),
-          accelerator: "CmdOrCtrl+Tab",
+          accelerator: keybindings.nextTab || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("next-tab");
@@ -870,7 +895,7 @@ function getLocalizedMainMenu() {
         },
         {
           label: electronI18N.t("Go to Previous Tab"),
-          accelerator: "CmdOrCtrl+Shift+Tab",
+          accelerator: keybindings.previousTab || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("previous-tab");
@@ -882,7 +907,7 @@ function getLocalizedMainMenu() {
         },
         {
           label: electronI18N.t("Go to First Tab"),
-          accelerator: "CmdOrCtrl+1",
+          accelerator: keybindings.firstTab || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("first-tab");
@@ -891,7 +916,7 @@ function getLocalizedMainMenu() {
         },
         {
           label: electronI18N.t("Go to Last Tab"),
-          accelerator: "CmdOrCtrl+9",
+          accelerator: keybindings.lastTab || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("last-tab");
@@ -905,7 +930,7 @@ function getLocalizedMainMenu() {
       submenu: [
         {
           label: electronI18N.t("Theme Manager"),
-          accelerator: "Alt+T",
+          accelerator: keybindings.openThemeManager || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("open-theme-manager");
@@ -919,7 +944,7 @@ function getLocalizedMainMenu() {
       submenu: [
         {
           label: electronI18N.t("&Settings"),
-          accelerator: "Ctrl+,",
+          accelerator: keybindings.openSettings || undefined,
           click() {
             const window = BrowserWindow.getFocusedWindow();
             if (window) window.webContents.send("open-settings");
@@ -959,7 +984,7 @@ function getLocalizedMainMenu() {
         },
         {
           label: electronI18N.t("Check For &Updates"),
-          accelerator: "CmdOrCtrl+Shift+U",
+          accelerator: keybindings.checkForUpdates || undefined,
           click() {
             dialog
               .showMessageBox({

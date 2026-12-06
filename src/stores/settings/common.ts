@@ -1,5 +1,10 @@
 import { languages } from "../../i18n/langauges.config";
 import { z } from "zod";
+import {
+  DefaultKeybindings,
+  KeybindingsSchema,
+  getDefaultKeybindings,
+} from "./keybindings";
 
 const SettingsSchema = z.object({
   tabBar: z.object({ value: z.boolean() }),
@@ -21,6 +26,7 @@ const SettingsSchema = z.object({
   rememberWindowSize: z.object({ value: z.boolean() }),
   rememberWindowPosition: z.object({ value: z.boolean() }),
   language: z.object({ value: z.enum(languages) }),
+  keybindings: z.object({ value: KeybindingsSchema }),
 });
 
 export type Settings = z.infer<typeof SettingsSchema>;
@@ -49,6 +55,7 @@ export const DefaultSettingValues = {
   rememberWindowSize: false,
   rememberWindowPosition: false,
   language: "en",
+  keybindings: DefaultKeybindings,
 } as const satisfies { [Key in SettingKey]: Settings[Key]["value"] };
 
 export const getDefaultSettings = (): Settings => ({
@@ -73,6 +80,7 @@ export const getDefaultSettings = (): Settings => ({
     value: DefaultSettingValues.rememberWindowPosition,
   },
   language: { value: DefaultSettingValues.language },
+  keybindings: { value: getDefaultKeybindings() },
 });
 
 export type ElectronSettingsStoreIpcApi = {
