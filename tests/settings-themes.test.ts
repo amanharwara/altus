@@ -31,6 +31,22 @@ it("hydrates settings and synchronizes edits without overwriting other values", 
   expect(window.electronSettingsStore.setSetting).toHaveBeenCalledExactlyOnceWith("tabBarPosition", "bottom");
 });
 
+it("defaults to showing tab buttons for settings saved before the toggle existed", async () => {
+  const saved: Partial<ReturnType<typeof getDefaultSettings>> = getDefaultSettings();
+  delete saved.tabButtons;
+  vi.mocked(window.electronSettingsStore.getStore).mockResolvedValue(saved as ReturnType<typeof getDefaultSettings>);
+  const { getSettingValue } = await import("../src/stores/settings/solid");
+  expect(getSettingValue("tabButtons")).toBe(true);
+});
+
+it("restores hidden tab buttons from saved settings", async () => {
+  const saved = getDefaultSettings();
+  saved.tabButtons.value = false;
+  vi.mocked(window.electronSettingsStore.getStore).mockResolvedValue(saved);
+  const { getSettingValue } = await import("../src/stores/settings/solid");
+  expect(getSettingValue("tabButtons")).toBe(false);
+});
+
 it("hydrates, adds, updates, upserts and removes themes while preserving built-ins", async () => {
   const custom = { id: "custom", name: "Custom", css: "body { color: red }" };
   vi.mocked(window.electronThemeStore.getStore).mockResolvedValue({ themes: [...ThemeStoreDefaults().themes, custom] });

@@ -1,4 +1,4 @@
-import { Dialog } from "@kobalte/core";
+import { ContextMenu, Dialog } from "@kobalte/core";
 import {
   Accessor,
   Component,
@@ -7,6 +7,7 @@ import {
   createEffect,
   createSignal,
   onCleanup,
+  useContext,
 } from "solid-js";
 import {
   addTab,
@@ -24,6 +25,8 @@ import TabEditDialog from "./TabEditDialog";
 import { twJoin } from "tailwind-merge";
 import { getSettingValue } from "../stores/settings/solid";
 import NewChatDialog from "./NewChatDialog";
+import { I18NContext } from "../i18n/solid";
+import type { WebviewTag } from "electron";
 
 interface TabComponentProps {
   tab: Tab;
@@ -38,7 +41,9 @@ const [draggedTab, setDraggedTab] = createSignal<{
 }>();
 
 const TabComponent: Component<TabComponentProps> = (props) => {
+  const { t } = useContext(I18NContext);
   const [messageCount, setMessageCount] = createSignal(0);
+  let isOpeningSettings = false;
 
   const cleanupListener = window.electronIPCHandlers.onMessageCount(
     ({ messageCount, tabId }) => {
@@ -63,84 +68,127 @@ const TabComponent: Component<TabComponentProps> = (props) => {
   let tab: HTMLDivElement | undefined;
 
   return (
-    <div
-      role="tab"
-      ref={tab}
-      id={props.tab.id}
-      aria-controls={`tabpanel-${props.tab.id}`}
-      aria-selected={isSelected() ? "true" : "false"}
-      class="group flex shrink-0 items-center gap-1.5 bg-zinc-800 px-3 py-1.5 text-white text-sm leading-4 ui-selected:bg-zinc-700 hover:bg-zinc-600 select-none"
-      classList={{
-        "opacity-50": isDragging(),
-        "border-l-2 border-blue-500": willDrop() === "before",
-        "border-r-2 border-blue-500": willDrop() === "after",
-      }}
-      style={
-        props.tab.config.color
-          ? {
-              background: props.tab.config.color,
-            }
-          : {}
-      }
-      onClick={() => setTabActive(props.tab.id)}
-      data-selected={isSelected() ? "" : undefined}
-      draggable={true}
-      onDragStart={(event) => {
-        if (!event.dataTransfer) return;
-        setDraggedTab({
-          id: props.tab.id,
-          index: props.index(),
-        });
-        event.dataTransfer.dropEffect = "move";
-        setIsDragging(true);
-      }}
-      onDragEnd={() => {
-        setIsDragging(false);
-        setDraggedTab(undefined);
-        setTabActive(props.tab.id);
-      }}
-      onDragEnter={() => {
-        const _draggedTab = draggedTab();
-        if (!_draggedTab) return;
-        const currentIndex = props.index();
-        const draggedTabIndex = _draggedTab.index;
-        if (currentIndex > draggedTabIndex) setWillDrop("after");
-        else if (currentIndex < draggedTabIndex) setWillDrop("before");
-        else setWillDrop(false);
-      }}
-      onDragLeave={(event) => {
-        if (draggedTab()?.id === props.tab.id) return;
-        if (
-          event.relatedTarget instanceof Node &&
-          tab?.contains(event.relatedTarget)
-        )
-          return;
-        setWillDrop(false);
-      }}
-    >
-      {!!messageCount() && (
-        <div class="flex items-center justify-center leading-none w-[4ch] h-5 bg-red-600 text-white rounded-full text-[length:0.65rem] mr-0.5">
-          {messageCount() > 99 ? "99+" : messageCount()}
-        </div>
-      )}
-      <span>{props.tab.name}</span>
-      <button
-        class="flex items-center justify-center ml-0.5 w-6 h-6 hover:bg-zinc-800/50 rounded group-data-[selected]:hover:bg-zinc-800/50"
-        onClick={() => {
-          props.setTabToEdit(props.tab);
+    <ContextMenu.Root>
+      <ContextMenu.Trigger
+        role="tab"
+        ref={tab}
+        id={props.tab.id}
+        aria-controls={`tabpanel-${props.tab.id}`}
+        aria-selected={isSelected() ? "true" : "false"}
+        class="group flex min-h-9 shrink-0 items-center gap-1.5 bg-zinc-800 px-3 py-1.5 text-white text-sm leading-4 ui-selected:bg-zinc-700 hover:bg-zinc-600 select-none"
+        classList={{
+          "opacity-50": isDragging(),
+          "border-l-2 border-blue-500": willDrop() === "before",
+          "border-r-2 border-blue-500": willDrop() === "after",
+        }}
+        style={
+          props.tab.config.color
+            ? {
+                background: props.tab.config.color,
+              }
+            : {}
+        }
+        onClick={() => setTabActive(props.tab.id)}
+        data-selected={isSelected() ? "" : undefined}
+        draggable={true}
+        onDragStart={(event: DragEvent) => {
+          if (!event.dataTransfer) return;
+          setDraggedTab({
+            id: props.tab.id,
+            index: props.index(),
+          });
+          event.dataTransfer.dropEffect = "move";
+          setIsDragging(true);
+        }}
+        onDragEnd={() => {
+          setIsDragging(false);
+          setDraggedTab(undefined);
+          setTabActive(props.tab.id);
+        }}
+        onDragEnter={() => {
+          const _draggedTab = draggedTab();
+          if (!_draggedTab) return;
+          const currentIndex = props.index();
+          const draggedTabIndex = _draggedTab.index;
+          if (currentIndex > draggedTabIndex) setWillDrop("after");
+          else if (currentIndex < draggedTabIndex) setWillDrop("before");
+          else setWillDrop(false);
+        }}
+        onDragLeave={(event: DragEvent) => {
+          if (draggedTab()?.id === props.tab.id) return;
+          if (
+            event.relatedTarget instanceof Node &&
+            tab?.contains(event.relatedTarget)
+          )
+            return;
+          setWillDrop(false);
         }}
       >
-        <SettingsIcon class="w-4 h-4" />
-      </button>
-      <button
-        class="flex items-center justify-center w-6 h-6 hover:bg-zinc-800/50 rounded group-data-[selected]:hover:bg-zinc-800/50"
-        onClick={() => {
-          props.removeTab(props.tab);
-        }}
-      >
-        <CloseIcon class="w-5 h-5" />
-      </button>
-    </div>
+        {!!messageCount() && (
+          <div class="flex items-center justify-center leading-none w-[4ch] h-5 bg-red-600 text-white rounded-full text-[length:0.65rem] mr-0.5">
+            {messageCount() > 99 ? "99+" : messageCount()}
+          </div>
+        )}
+        <span>{props.tab.name}</span>
+        <Show when={getSettingValue("tabButtons")}>
+          <button
+            aria-label={t("Tab settings")}
+            class="flex items-center justify-center ml-0.5 w-6 h-6 hover:bg-zinc-800/50 rounded group-data-[selected]:hover:bg-zinc-800/50"
+            onClick={() => {
+              props.setTabToEdit(props.tab);
+            }}
+          >
+            <SettingsIcon class="w-4 h-4" />
+          </button>
+          <button
+            aria-label={t("Close tab")}
+            class="flex items-center justify-center w-6 h-6 hover:bg-zinc-800/50 rounded group-data-[selected]:hover:bg-zinc-800/50"
+            onClick={() => {
+              props.removeTab(props.tab);
+            }}
+          >
+            <CloseIcon class="w-5 h-5" />
+          </button>
+        </Show>
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content
+          class="z-50 min-w-40 py-1 bg-zinc-800 text-white text-sm border border-zinc-600 rounded shadow-lg outline-hidden"
+          onCloseAutoFocus={(event) => {
+            // Keep focus in the settings dialog when it opens from the menu.
+            if (isOpeningSettings) event.preventDefault();
+            isOpeningSettings = false;
+          }}
+        >
+          <ContextMenu.Item
+            class="px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden"
+            onSelect={() => {
+              isOpeningSettings = true;
+              props.setTabToEdit(props.tab);
+            }}
+          >
+            {t("Tab settings")}
+          </ContextMenu.Item>
+          <ContextMenu.Item
+            class="px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden"
+            onSelect={() => {
+              const webview = document.getElementById(
+                `webview-${props.tab.id}`
+              ) as WebviewTag | null;
+              webview?.reload();
+            }}
+          >
+            {t("Refresh tab")}
+          </ContextMenu.Item>
+          <ContextMenu.Item
+            class="px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden"
+            onSelect={() => props.removeTab(props.tab)}
+          >
+            {t("Close tab")}
+          </ContextMenu.Item>
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
   );
 };
 
