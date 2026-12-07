@@ -8,6 +8,7 @@ import {
 
 const SettingsSchema = z.object({
   tabBar: z.object({ value: z.boolean() }),
+  tabButtons: z.object({ value: z.boolean() }),
   tabBarPosition: z.object({ value: z.enum(["top", "bottom"]) }),
   trayIcon: z.object({ value: z.boolean() }),
   registerProtocol: z.object({ value: z.boolean() }),
@@ -36,6 +37,7 @@ export type SettingValue = {
 
 export const DefaultSettingValues = {
   tabBar: true,
+  tabButtons: true,
   tabBarPosition: "top",
   trayIcon: true,
   registerProtocol: true,
@@ -58,6 +60,7 @@ export const DefaultSettingValues = {
 
 export const getDefaultSettings = (): Settings => ({
   tabBar: { value: DefaultSettingValues.tabBar },
+  tabButtons: { value: DefaultSettingValues.tabButtons },
   tabBarPosition: { value: DefaultSettingValues.tabBarPosition },
   trayIcon: { value: DefaultSettingValues.trayIcon },
   registerProtocol: { value: DefaultSettingValues.registerProtocol },
