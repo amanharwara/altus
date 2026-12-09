@@ -5,6 +5,7 @@ import {
   For,
   Show,
   createEffect,
+  createMemo,
   createSignal,
   onCleanup,
   useContext,
@@ -21,9 +22,12 @@ import {
 import { Tab, getDefaultTab } from "../stores/tabs/common";
 import CloseIcon from "../icons/CloseIcon";
 import SettingsIcon from "../icons/SettingsIcon";
+import { ChevronRightIcon } from "../icons/ChevronRightIcon";
 import TabEditDialog from "./TabEditDialog";
 import { twJoin } from "tailwind-merge";
 import { getSettingValue } from "../stores/settings/solid";
+import { runScriptInTab, scriptStore } from "../stores/scripts/solid";
+import { canManuallyRunScriptInTab } from "../stores/scripts/common";
 import NewChatDialog from "./NewChatDialog";
 import { I18NContext } from "../i18n/solid";
 import type { WebviewTag } from "electron";
@@ -64,6 +68,11 @@ const TabComponent: Component<TabComponentProps> = (props) => {
   });
   const [isDragging, setIsDragging] = createSignal(false);
   const isSelected = () => props.tab.id === tabStore.selectedTabId;
+  const manualScriptsForTab = createMemo(() =>
+    scriptStore.scripts.filter((script) =>
+      canManuallyRunScriptInTab(script, props.tab)
+    )
+  );
 
   let tab: HTMLDivElement | undefined;
 
@@ -180,6 +189,28 @@ const TabComponent: Component<TabComponentProps> = (props) => {
           >
             {t("Refresh tab")}
           </ContextMenu.Item>
+          <Show when={manualScriptsForTab().length > 0}>
+            <ContextMenu.Sub>
+              <ContextMenu.SubTrigger class="flex items-center justify-between px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden">
+                <span>{t("Run script")}</span>
+                <ChevronRightIcon class="w-4 h-4 ml-2" />
+              </ContextMenu.SubTrigger>
+              <ContextMenu.Portal>
+                <ContextMenu.SubContent class="z-50 min-w-40 py-1 bg-zinc-800 text-white text-sm border border-zinc-600 rounded shadow-lg outline-hidden">
+                  <For each={manualScriptsForTab()}>
+                    {(script) => (
+                      <ContextMenu.Item
+                        class="px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden"
+                        onSelect={() => runScriptInTab(script, props.tab.id)}
+                      >
+                        {script.name}
+                      </ContextMenu.Item>
+                    )}
+                  </For>
+                </ContextMenu.SubContent>
+              </ContextMenu.Portal>
+            </ContextMenu.Sub>
+          </Show>
           <ContextMenu.Item
             class="px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden"
             onSelect={() => props.removeTab(props.tab)}

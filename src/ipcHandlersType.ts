@@ -15,6 +15,8 @@ export type ElectronIPCHandlers = {
   onReloadTranslations: (callback: () => void) => () => void;
   onNewChat: (callback: () => void) => () => void;
   onOpenThemeManager: (callback: () => void) => () => void;
+  onOpenScriptsManager: (callback: () => void) => () => void;
+  onRunScript: (callback: (scriptId: string) => void) => () => void;
   onNotificationClick: (callback: (tabId: string) => void) => () => void;
   onMessageCount: (
     callback: (detail: { messageCount: number; tabId: string }) => void

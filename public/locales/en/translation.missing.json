@@ -1,1 +1,6 @@
-{}
+{
+  "Tab settings": "Tab settings",
+  "Close tab": "Close tab",
+  "scriptRunAtPageLoadDescription": "scriptRunAtPageLoadDescription",
+  "scriptRunAtWhatsappReadyDescription": "scriptRunAtWhatsappReadyDescription"
+}

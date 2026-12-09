@@ -13,6 +13,7 @@ export interface KeybindingDefinition {
 export const DefaultKeybindings = {
   openSettings: "Ctrl+,",
   openThemeManager: "Alt+T",
+  openScriptsManager: "Alt+Shift+S",
   startNewChat: "",
   checkForUpdates: "CmdOrCtrl+Shift+U",
   quit: "CmdOrCtrl+Q",
@@ -35,6 +36,7 @@ export type Keybindings = Record<KeybindingAction, string>;
 export const KeybindingsSchema = z.object({
   openSettings: z.string(),
   openThemeManager: z.string(),
+  openScriptsManager: z.string(),
   startNewChat: z.string(),
   checkForUpdates: z.string(),
   quit: z.string(),
@@ -63,6 +65,12 @@ export const KEYBINDING_DEFINITIONS: readonly KeybindingDefinition[] = [
     category: "general",
     labelKey: "Theme Manager",
     defaultAccelerator: DefaultKeybindings.openThemeManager,
+  },
+  {
+    id: "openScriptsManager",
+    category: "general",
+    labelKey: "Scripts Manager",
+    defaultAccelerator: DefaultKeybindings.openScriptsManager,
   },
   {
     id: "startNewChat",

@@ -6,6 +6,7 @@ import {
 } from "electron";
 import { ElectronTabStoreIpcApi } from "./stores/tabs/common";
 import { ElectronThemeStoreIpcApi } from "./stores/themes/common";
+import { ElectronScriptStoreIpcApi } from "./stores/scripts/common";
 import { ElectronSettingsStoreIpcApi } from "./stores/settings/common";
 import type { ElectronIPCHandlers } from "./ipcHandlersType";
 
@@ -23,6 +24,12 @@ const electronThemeStoreIpcApi: ElectronThemeStoreIpcApi = {
   getStore: async () => await ipcRenderer.invoke("theme-store-get"),
   setThemes: async (themes) =>
     ipcRenderer.invoke("theme-store-set", "themes", themes),
+};
+
+const electronScriptStoreIpcApi: ElectronScriptStoreIpcApi = {
+  getStore: async () => await ipcRenderer.invoke("script-store-get"),
+  setScripts: async (scripts) =>
+    ipcRenderer.invoke("script-store-set", "scripts", scripts),
 };
 
 const electronSettingsStoreIpcApi: ElectronSettingsStoreIpcApi = {
@@ -45,6 +52,10 @@ const toggleMediaPermission = async (enabled: boolean, partition: string) => {
 
 contextBridge.exposeInMainWorld("electronTabStore", electronTabStoreIpcApi);
 contextBridge.exposeInMainWorld("electronThemeStore", electronThemeStoreIpcApi);
+contextBridge.exposeInMainWorld(
+  "electronScriptStore",
+  electronScriptStoreIpcApi
+);
 contextBridge.exposeInMainWorld(
   "electronSettingsStore",
   electronSettingsStoreIpcApi
@@ -115,6 +126,16 @@ const ipcHandlers: ElectronIPCHandlers = {
   onOpenThemeManager: (callback) => {
     ipcRenderer.on("open-theme-manager", callback);
     return () => ipcRenderer.off("open-theme-manager", callback);
+  },
+  onOpenScriptsManager: (callback) => {
+    ipcRenderer.on("open-scripts-manager", callback);
+    return () => ipcRenderer.off("open-scripts-manager", callback);
+  },
+  onRunScript: (callback) => {
+    const handler = (_: IpcRendererEvent, scriptId: string) =>
+      callback(scriptId);
+    ipcRenderer.on("run-script", handler);
+    return () => ipcRenderer.off("run-script", handler);
   },
   onNotificationClick: (callback) => {
     const handler = (_: IpcRendererEvent, tabId: string) => callback(tabId);

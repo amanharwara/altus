@@ -12,6 +12,7 @@ type Props<Option> = Select.SelectRootProps<Option> & {
   ) => JSX.Element;
   rootClass?: string;
   triggerClass?: string;
+  triggerAriaLabel?: string;
 };
 
 function StyledSelect<Option>(props: Props<Option>) {
@@ -41,7 +42,7 @@ function StyledSelect<Option>(props: Props<Option>) {
           "flex items-center justify-between text-sm text-left py-1.5 px-2.5 bg-zinc-700/50 border rounded border-zinc-600 outline-hidden focus:border-zinc-300",
           props.triggerClass
         )}
-        aria-label="Theme"
+        aria-label={props.triggerAriaLabel}
       >
         <Select.Value<Option> children={props.valueRender} />
         <Select.Icon>

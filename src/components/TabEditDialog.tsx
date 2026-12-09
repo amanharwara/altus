@@ -1,8 +1,10 @@
-import { Dialog, TextField } from "@kobalte/core";
+import { Dialog, RadioGroup, TextField } from "@kobalte/core";
 import {
   Accessor,
   Component,
+  For,
   Setter,
+  Show,
   createMemo,
   createSignal,
   useContext,
@@ -10,7 +12,16 @@ import {
 import { Tab } from "../stores/tabs/common";
 import CloseIcon from "../icons/CloseIcon";
 import { themeStore } from "../stores/themes/solid";
-import { updateAndSyncTabStore } from "../stores/tabs/solid";
+import {
+  setTabScriptOverride,
+  updateAndSyncTabStore,
+} from "../stores/tabs/solid";
+import { scriptStore } from "../stores/scripts/solid";
+import {
+  type TabScriptOverride,
+  getTabScriptOverride,
+} from "../stores/scripts/common";
+import { RUN_AT_LABEL_KEYS } from "./ScriptsManagerDialog";
 import { StyledSwitch } from "./StyledSwitch";
 import StyledSelect from "./StyledSelect";
 import { I18NContext } from "../i18n/solid";
@@ -53,7 +64,7 @@ const TabEditDialog: Component<{
       <Dialog.Overlay class="fixed inset-0 z-50 bg-black/30" />
       <div class="fixed inset-0 z-50 flex items-center justify-center">
         <Dialog.Content
-          class="z-50 bg-zinc-800 text-white border rounded border-zinc-600 min-w-[20rem] px-3.5 pt-3 pb-2 max-w-[min(calc(100vw_-_1rem),32rem)]"
+          class="flex flex-col z-50 bg-zinc-800 text-white border rounded border-zinc-600 min-w-[24rem] px-3.5 pt-3 pb-2 max-w-[min(calc(100vw_-_1rem),32rem)] max-h-[75vh] overflow-hidden"
           onPointerDownOutside={(event) => {
             if (
               (event.target as HTMLElement).closest(
@@ -64,13 +75,13 @@ const TabEditDialog: Component<{
             }
           }}
         >
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between shrink-0">
             <Dialog.Title class="font-semibold">{t("Edit tab")}</Dialog.Title>
             <Dialog.CloseButton class="p-1 bg-zinc-700/50 hover:bg-zinc-600 rounded outline-hidden border border-transparent focus:border-zinc-300">
               <CloseIcon class="w-4 h-4" />
             </Dialog.CloseButton>
           </div>
-          <Dialog.Description class="pt-0.5">
+          <Dialog.Description class="pt-0.5 overflow-y-auto min-h-0 grow pr-1">
             <TextField.Root
               class="flex flex-col gap-1.5 py-2"
               defaultValue={props.tabToEdit().name}
@@ -225,6 +236,85 @@ const TabEditDialog: Component<{
                   />
                 </div>
               )}
+            </div>
+            <div class="border-t border-zinc-700 mt-2 pt-3 pb-1">
+              <div class="text-[0.95rem] font-semibold leading-none">
+                {t("Scripts")}
+              </div>
+              <div class="text-xs text-zinc-400 mt-1 mb-2">
+                {t("tabScriptsDescription")}
+              </div>
+              <Show
+                when={scriptStore.scripts.length > 0}
+                fallback={
+                  <div class="text-xs text-zinc-400 py-1">
+                    {t("noScriptsConfigured")}
+                  </div>
+                }
+              >
+                <div class="divide-y divide-zinc-700/50">
+                  <For each={scriptStore.scripts}>
+                    {(script) => {
+                      const override = () =>
+                        getTabScriptOverride(props.tabToEdit(), script.id);
+                      return (
+                        <RadioGroup.Root
+                          class="flex items-center justify-between gap-3 py-2"
+                          value={override()}
+                          onChange={(value) => {
+                            setTabScriptOverride(
+                              props.tabToEdit().id,
+                              script.id,
+                              value as TabScriptOverride
+                            );
+                          }}
+                        >
+                          <div class="min-w-0">
+                            <RadioGroup.Label class="text-sm block truncate">
+                              {script.name}
+                            </RadioGroup.Label>
+                            <div class="text-xs text-zinc-400">
+                              {t(RUN_AT_LABEL_KEYS[script.runAt])} ·{" "}
+                              {script.enabled
+                                ? t("scriptDefaultOn")
+                                : t("scriptDefaultOff")}
+                            </div>
+                          </div>
+                          <div class="flex divide-x divide-zinc-600 rounded border border-zinc-600 select-none shrink-0">
+                            <RadioGroup.Item
+                              value="default"
+                              class="flex text-xs ui-checked:bg-zinc-700 [&:has(:focus-visible)]:outline [&:has(:focus-visible)]:outline-zinc-400 rounded-bl rounded-tl"
+                            >
+                              <RadioGroup.ItemInput />
+                              <RadioGroup.ItemLabel class="px-2 py-1 text-center cursor-pointer">
+                                {t("scriptOverrideDefault")}
+                              </RadioGroup.ItemLabel>
+                            </RadioGroup.Item>
+                            <RadioGroup.Item
+                              value="enabled"
+                              class="flex text-xs ui-checked:bg-emerald-800/70 [&:has(:focus-visible)]:outline [&:has(:focus-visible)]:outline-zinc-400"
+                            >
+                              <RadioGroup.ItemInput />
+                              <RadioGroup.ItemLabel class="px-2 py-1 text-center cursor-pointer">
+                                {t("scriptOverrideEnabled")}
+                              </RadioGroup.ItemLabel>
+                            </RadioGroup.Item>
+                            <RadioGroup.Item
+                              value="disabled"
+                              class="flex text-xs ui-checked:bg-amber-800/70 [&:has(:focus-visible)]:outline [&:has(:focus-visible)]:outline-zinc-400 rounded-br rounded-tr"
+                            >
+                              <RadioGroup.ItemInput />
+                              <RadioGroup.ItemLabel class="px-2 py-1 text-center cursor-pointer">
+                                {t("scriptOverrideDisabled")}
+                              </RadioGroup.ItemLabel>
+                            </RadioGroup.Item>
+                          </div>
+                        </RadioGroup.Root>
+                      );
+                    }}
+                  </For>
+                </div>
+              </Show>
             </div>
           </Dialog.Description>
         </Dialog.Content>

@@ -30,6 +30,11 @@ it("exposes the preload path and forwards store requests with the correct argume
   const themes = exposed("electronThemeStore") as Window["electronThemeStore"];
   await themes.setThemes([]);
   expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("theme-store-set", "themes", []);
+  const scripts = exposed("electronScriptStore") as Window["electronScriptStore"];
+  await scripts.getStore();
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("script-store-get");
+  await scripts.setScripts([]);
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("script-store-set", "scripts", []);
 });
 
 it("signals that the selected tab can receive WhatsApp links", () => {
@@ -47,6 +52,7 @@ it.each([
   ["onReloadCustomTitleBar", "reload-custom-title-bar"],
   ["onReloadTranslations", "reload-translations"], ["onNewChat", "new-chat"],
   ["onOpenThemeManager", "open-theme-manager"],
+  ["onOpenScriptsManager", "open-scripts-manager"],
 ] as const)("%s removes the exact registered listener", (name, channel) => {
   const handlers = exposed("electronIPCHandlers") as Window["electronIPCHandlers"];
   const callback = vi.fn();
@@ -60,6 +66,7 @@ it.each([
   ["onOpenWhatsappLink", "open-whatsapp-link", "https://example.test"],
   ["onMessageCount", "message-count", { tabId: "first", messageCount: 3 }],
   ["onNotificationClick", "notification-click", "tab-1"],
+  ["onRunScript", "run-script", "script-1"],
 ] as const)("%s strips the Electron event and cleans up its wrapper", (name, channel, payload) => {
   const handlers = exposed("electronIPCHandlers") as Window["electronIPCHandlers"];
   const callback = vi.fn();
