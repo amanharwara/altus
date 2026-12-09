@@ -155,6 +155,10 @@ contextBridge.exposeInMainWorld("clickMenuItem", (id: string) =>
 
 contextBridge.exposeInMainWorld("platform", process.platform);
 
+contextBridge.exposeInMainWorld("isShowcaseMode", () =>
+  ipcRenderer.invoke("is-showcase-mode")
+);
+
 contextBridge.exposeInMainWorld("windowActions", {
   minimize: () => ipcRenderer.invoke("minimize-window"),
   maximize: () => ipcRenderer.invoke("maximize-window"),

@@ -30,6 +30,9 @@ it("exposes the preload path and forwards store requests with the correct argume
   const themes = exposed("electronThemeStore") as Window["electronThemeStore"];
   await themes.setThemes([]);
   expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("theme-store-set", "themes", []);
+  const isShowcaseMode = exposed("isShowcaseMode") as Window["isShowcaseMode"];
+  await isShowcaseMode();
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("is-showcase-mode");
 });
 
 it("signals that the selected tab can receive WhatsApp links", () => {

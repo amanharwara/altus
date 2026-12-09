@@ -33,6 +33,7 @@ export function installBridge() {
     getAppMenu: vi.fn(async () => []),
     clickMenuItem: vi.fn(async () => undefined),
     platform: "linux",
+    isShowcaseMode: vi.fn(async () => false),
   });
   return {
     whatsappLinksReady,

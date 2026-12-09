@@ -10,6 +10,7 @@ import {
   session,
   shell,
   Tray,
+  webContents,
 } from "electron";
 import fs from "fs";
 import path from "path";
@@ -36,6 +37,9 @@ import AutoLaunch from "auto-launch";
 import electronDl from "electron-dl";
 import contextMenu from "electron-context-menu";
 import { isPartitionPermissionGranted } from "./permissions";
+import { isShowcaseModeArgv } from "./utils/cli";
+
+let showcaseMode = isShowcaseModeArgv(process.argv);
 
 const windowState = new Store<{
   width: number | null;
@@ -242,6 +246,14 @@ if (!singleInstanceLock) {
   });
 
   app.on("second-instance", (_, argv) => {
+    if (isShowcaseModeArgv(argv)) {
+      showcaseMode = true;
+      for (const contents of webContents.getAllWebContents()) {
+        if (contents.getType() === "webview") {
+          contents.send("set-showcase-mode", true);
+        }
+      }
+    }
     queueWhatsappLink(argv);
     const mainWindow = BrowserWindow.getAllWindows()[0];
     if (!mainWindow) return;
@@ -498,6 +510,14 @@ const sessionPermissions = {
 function addIPCHandlers(mainWindow: BrowserWindow) {
   ipcMain.handle("get-whatsapp-preload-path", () => {
     return pathToFileURL(path.join(__dirname, "whatsapp.preload.cjs")).href;
+  });
+
+  ipcMain.on("is-showcase-mode", (event) => {
+    event.returnValue = showcaseMode;
+  });
+
+  ipcMain.handle("is-showcase-mode", () => {
+    return showcaseMode;
   });
 
   ipcMain.handle("settings-store-get", () => {
