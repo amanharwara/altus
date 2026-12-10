@@ -1,11 +1,135 @@
 import { ipcRenderer, webFrame } from "electron";
 import { Theme } from "./stores/themes/common";
+import {
+  type UserScript,
+  wrapScriptForExecution,
+} from "./stores/scripts/common";
 import { formatSelectedText } from "./utils/webview/formatSelectedText";
 import {
   createShowcaseMode,
   type ShowcaseController,
 } from "./utils/webview/showcaseMode";
 import { getLuminance } from "color2k";
+
+const WHATSAPP_READY_SELECTOR =
+  '#side, #pane-side, [data-testid="chat-list"]';
+
+function getPreloadTabId(): string | undefined {
+  if (typeof process === "undefined" || !Array.isArray(process.argv)) {
+    return undefined;
+  }
+  const arg = process.argv.find((value) => value.startsWith("--altus-tab-id="));
+  return arg ? arg.slice("--altus-tab-id=".length) : undefined;
+}
+
+function executeUserScript(
+  script: Pick<UserScript, "id" | "name" | "code">,
+  userGesture = false
+) {
+  if (!script.code.trim()) return;
+  const wrapped = wrapScriptForExecution(script);
+  void webFrame.executeJavaScript(wrapped, userGesture).catch((error) => {
+    console.error(`[Altus Script: ${script.name}]`, error);
+  });
+}
+
+function runWhenWhatsAppReady(scripts: UserScript[]) {
+  if (scripts.length === 0) return;
+  let hasRun = false;
+
+  const tryRun = () => {
+    if (hasRun) return true;
+    if (!document.querySelector(WHATSAPP_READY_SELECTOR)) return false;
+    hasRun = true;
+    for (const script of scripts) {
+      executeUserScript(script);
+    }
+    return true;
+  };
+
+  const startObserving = () => {
+    if (tryRun()) return;
+    const root = document.documentElement ?? document.body;
+    if (!root) return;
+    const observer = new MutationObserver(() => {
+      if (tryRun()) {
+        observer.disconnect();
+      }
+    });
+    observer.observe(root, { childList: true, subtree: true });
+  };
+
+  if (document.readyState === "loading") {
+    window.addEventListener("DOMContentLoaded", startObserving, { once: true });
+  } else {
+    startObserving();
+  }
+}
+
+function scheduleAutoScripts() {
+  if (window !== window.top) return;
+
+  let scripts: UserScript[] = [];
+  try {
+    const result = ipcRenderer.sendSync(
+      "get-tab-scripts-sync",
+      getPreloadTabId()
+    );
+    if (Array.isArray(result)) {
+      scripts = result;
+    }
+  } catch (error) {
+    console.error("[Altus Scripts] Failed to load scripts for tab", error);
+    return;
+  }
+
+  const documentStartScripts = scripts.filter(
+    (script) => script.runAt === "document-start"
+  );
+  const domReadyScripts = scripts.filter(
+    (script) => script.runAt === "dom-ready"
+  );
+  const pageLoadScripts = scripts.filter(
+    (script) => script.runAt === "page-load"
+  );
+  const whatsappReadyScripts = scripts.filter(
+    (script) => script.runAt === "whatsapp-ready"
+  );
+
+  for (const script of documentStartScripts) {
+    executeUserScript(script);
+  }
+
+  if (domReadyScripts.length > 0) {
+    const runDomReady = () => {
+      for (const script of domReadyScripts) {
+        executeUserScript(script);
+      }
+    };
+    if (document.readyState === "loading") {
+      window.addEventListener("DOMContentLoaded", runDomReady, { once: true });
+    } else {
+      runDomReady();
+    }
+  }
+
+  if (pageLoadScripts.length > 0) {
+    const runPageLoad = () => {
+      for (const script of pageLoadScripts) {
+        executeUserScript(script);
+      }
+    };
+    if (document.readyState === "complete") {
+      runPageLoad();
+    } else {
+      window.addEventListener("load", runPageLoad, { once: true });
+    }
+  }
+
+  runWhenWhatsAppReady(whatsappReadyScripts);
+}
+
+scheduleAutoScripts();
 
 let titleElement: HTMLTitleElement;
 let showcaseMode: ShowcaseController | null = null;
@@ -358,6 +482,14 @@ window.addEventListener("altus-notification-click", () => {
 ipcRenderer.on("format-text", (e, wrapper) => {
   formatSelectedText(wrapper);
 });
+
+ipcRenderer.on(
+  "run-script",
+  (_event, script: Pick<UserScript, "id" | "name" | "code">) => {
+    if (!script || typeof script.code !== "string") return;
+    executeUserScript(script, true);
+  }
+);
 
 ipcRenderer.on("set-id", (e, id) => {
   if (!document.body.dataset.tabId) {

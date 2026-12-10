@@ -19,6 +19,13 @@ import { electronTabStore } from "./stores/tabs/electron";
 import { Tab, TabStore } from "./stores/tabs/common";
 import { electronThemeStore } from "./stores/themes/electron";
 import { ThemeStore } from "./stores/themes/common";
+import { electronScriptStore } from "./stores/scripts/electron";
+import {
+  ScriptStore,
+  canManuallyRunScriptInTab,
+  normalizeScripts,
+  shouldAutoRunScriptInTab,
+} from "./stores/scripts/common";
 import { electronSettingsStore } from "./stores/settings/electron";
 import { languages } from "./i18n/langauges.config";
 import os from "os";
@@ -70,6 +77,8 @@ function getSettingWithDefault<Key extends SettingKey>(
 }
 
 let tray: Tray | undefined;
+let isI18NInitialized = false;
+let lastMenuScriptsSignature = "";
 const pendingWhatsappLinks: string[] = [];
 const whatsappLinkReceivers = new WeakSet<Electron.WebContents>();
 
@@ -174,6 +183,20 @@ function createWindow() {
       whatsappLinkReceivers.delete(mainWindow.webContents);
     }
   });
+
+  mainWindow.webContents.on(
+    "will-attach-webview",
+    (_event, webPreferences, params) => {
+      const partition = params.partition;
+      if (partition?.startsWith("persist:")) {
+        const tabId = partition.slice("persist:".length);
+        webPreferences.additionalArguments = [
+          ...(webPreferences.additionalArguments ?? []),
+          `--altus-tab-id=${tabId}`,
+        ];
+      }
+    }
+  );
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
@@ -562,8 +585,14 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
   ipcMain.handle(
     "tab-store-set",
     (_event, key: keyof TabStore, value: TabStore[keyof TabStore] | undefined) => {
-      if (value === undefined) return electronTabStore.delete(key);
-      return electronTabStore.set(key, value);
+      if (value === undefined) {
+        electronTabStore.delete(key);
+      } else {
+        electronTabStore.set(key, value);
+      }
+      if (key === "tabs" || key === "selectedTabId") {
+        refreshMenuIfScriptsChanged(mainWindow);
+      }
     }
   );
 
@@ -578,6 +607,43 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
       return electronThemeStore.set(key, value);
     }
   );
+
+  ipcMain.handle("script-store-get", () => {
+    return {
+      scripts: normalizeScripts(electronScriptStore.get("scripts")),
+    };
+  });
+
+  ipcMain.handle(
+    "script-store-set",
+    (
+      _event,
+      key: keyof ScriptStore,
+      value: ScriptStore[keyof ScriptStore] | undefined
+    ) => {
+      if (value === undefined) {
+        electronScriptStore.delete(key);
+      } else if (key === "scripts") {
+        electronScriptStore.set(key, normalizeScripts(value));
+      }
+      refreshMenuIfScriptsChanged(mainWindow);
+    }
+  );
+
+  ipcMain.on("get-tab-scripts-sync", (event, tabId?: string) => {
+    const tabs = electronTabStore.get("tabs") ?? [];
+    let tab = typeof tabId === "string" ? tabs.find((t) => t.id === tabId) : undefined;
+    if (!tab && event.sender.session?.storagePath) {
+      const partitionBasename = path
+        .basename(event.sender.session.storagePath)
+        .toLowerCase();
+      tab = tabs.find((t) => t.id.toLowerCase() === partitionBasename);
+    }
+    const scripts = normalizeScripts(electronScriptStore.get("scripts"));
+    event.returnValue = scripts.filter((script) =>
+      shouldAutoRunScriptInTab(script, tab)
+    );
+  });
 
   ipcMain.handle("init-permission-handler", (_, partitionId: string) => {
     session
@@ -741,10 +807,35 @@ function getCloneableMenuItem(item: MenuItem): CloneableMenuItem {
   return cloneableItem;
 }
 
+function getManualScriptsForActiveTab() {
+  const tabs = electronTabStore.get("tabs") ?? [];
+  const selectedTabId = electronTabStore.get("selectedTabId");
+  const activeTab =
+    tabs.find((tab) => tab.id === selectedTabId) ?? tabs[0] ?? null;
+  const scripts = normalizeScripts(electronScriptStore.get("scripts"));
+  return scripts.filter((script) =>
+    canManuallyRunScriptInTab(script, activeTab)
+  );
+}
+
+function getManualScriptsMenuSignature() {
+  return JSON.stringify(
+    getManualScriptsForActiveTab().map((script) => [script.id, script.name])
+  );
+}
+
 function refreshApplicationMenu(mainWindow: BrowserWindow) {
+  lastMenuScriptsSignature = getManualScriptsMenuSignature();
   const menu = getLocalizedMainMenu();
   Menu.setApplicationMenu(menu);
   mainWindow.webContents.send("reload-custom-title-bar");
+}
+
+function refreshMenuIfScriptsChanged(mainWindow: BrowserWindow) {
+  if (!isI18NInitialized) return;
+  const nextSignature = getManualScriptsMenuSignature();
+  if (nextSignature === lastMenuScriptsSignature) return;
+  refreshApplicationMenu(mainWindow);
 }
 
 async function initializeI18N(mainWindow: BrowserWindow) {
@@ -755,6 +846,7 @@ async function initializeI18N(mainWindow: BrowserWindow) {
   });
 
   electronI18N.setLanguageLoadedCallback(() => {
+    isI18NInitialized = true;
     refreshApplicationMenu(mainWindow);
     mainWindow.webContents.send("reload-translations");
   });
@@ -783,6 +875,7 @@ ${versionInfo}`;
 
 function getLocalizedMainMenu() {
   const keybindings = normalizeKeybindings(getSettingWithDefault("keybindings"));
+  const manualScriptsForActiveTab = getManualScriptsForActiveTab();
   const menuTemplate: (
     | Electron.MenuItemConstructorOptions
     | Electron.MenuItem
@@ -972,6 +1065,41 @@ function getLocalizedMainMenu() {
           },
           id: "open-theme-manager",
         },
+      ],
+    },
+    {
+      label: electronI18N.t("Scripts"),
+      submenu: [
+        {
+          label: electronI18N.t("Scripts Manager"),
+          accelerator: keybindings.openScriptsManager || undefined,
+          click() {
+            const window = BrowserWindow.getFocusedWindow();
+            if (window) window.webContents.send("open-scripts-manager");
+          },
+          id: "open-scripts-manager",
+        },
+        ...(manualScriptsForActiveTab.length > 0
+          ? [
+              {
+                type: "separator" as const,
+              },
+              {
+                label: electronI18N.t("Run Script"),
+                id: "run-script-menu",
+                submenu: manualScriptsForActiveTab.map((script) => ({
+                  label: script.name,
+                  id: `run-script-${script.id}`,
+                  click() {
+                    const window = BrowserWindow.getFocusedWindow();
+                    if (window) {
+                      window.webContents.send("run-script", script.id);
+                    }
+                  },
+                })),
+              },
+            ]
+          : []),
       ],
     },
     {

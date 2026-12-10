@@ -19,10 +19,13 @@ import { getSettingValue } from "./stores/settings/solid";
 import CustomTitlebar from "./components/CustomTitlebar";
 import { I18NProvider } from "./i18n/solid";
 import ThemeManagerDialog from "./components/ThemeManagerDialog";
+import ScriptsManagerDialog from "./components/ScriptsManagerDialog";
+import { runScriptInTab, scriptStore } from "./stores/scripts/solid";
 
 const App: Component = () => {
   const [isSettingsOpen, setIsSettingsOpen] = createSignal(false);
   const [isThemeManagerOpen, setIsThemeManagerOpen] = createSignal(false);
+  const [isScriptsManagerOpen, setIsScriptsManagerOpen] = createSignal(false);
   const [menu, { refetch: refetchAppMenu }] = createResource(window.getAppMenu);
 
   const handlers = new Set<() => void>();
@@ -39,6 +42,19 @@ const App: Component = () => {
   handlers.add(
     window.electronIPCHandlers.onOpenThemeManager(() => {
       setIsThemeManagerOpen(true);
+    })
+  );
+  handlers.add(
+    window.electronIPCHandlers.onOpenScriptsManager(() => {
+      setIsScriptsManagerOpen(true);
+    })
+  );
+  handlers.add(
+    window.electronIPCHandlers.onRunScript((scriptId) => {
+      const script = scriptStore.scripts.find((s) => s.id === scriptId);
+      if (script) {
+        runScriptInTab(script);
+      }
     })
   );
   handlers.add(
@@ -93,6 +109,10 @@ const App: Component = () => {
         <ThemeManagerDialog
           isOpen={isThemeManagerOpen}
           setIsOpen={setIsThemeManagerOpen}
+        />
+        <ScriptsManagerDialog
+          isOpen={isScriptsManagerOpen}
+          setIsOpen={setIsScriptsManagerOpen}
         />
       </div>
     </I18NProvider>

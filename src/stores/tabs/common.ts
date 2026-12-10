@@ -1,4 +1,5 @@
 import { nanoid } from "nanoid";
+import type { TabScriptOverrideValue } from "../scripts/common";
 
 export type Tab = {
   id: string;
@@ -11,6 +12,7 @@ export type Tab = {
     sound: boolean;
     color: string | null;
     spellChecker: boolean;
+    scriptOverrides?: Record<string, TabScriptOverrideValue>;
   };
 };
 
@@ -31,6 +33,7 @@ export const getDefaultTab = (): Tab => ({
     sound: true,
     color: null,
     spellChecker: true,
+    scriptOverrides: {},
   },
 });
 

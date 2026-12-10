@@ -1,5 +1,6 @@
 import { type ElectronTabStoreIpcApi } from "./stores/tabs/common";
 import { type ElectronThemeStoreIpcApi } from "./stores/themes/common";
+import { type ElectronScriptStoreIpcApi } from "./stores/scripts/common";
 import { type ElectronSettingsStoreIpcApi } from "./stores/settings/common";
 import { type CloneableMenu } from "./main";
 import { type ElectronIPCHandlers } from "./ipcHandlersType";
@@ -10,6 +11,7 @@ declare global {
   interface Window {
     electronTabStore: ElectronTabStoreIpcApi;
     electronThemeStore: ElectronThemeStoreIpcApi;
+    electronScriptStore: ElectronScriptStoreIpcApi;
     electronSettingsStore: ElectronSettingsStoreIpcApi;
     whatsappPreloadPath: string;
     initPermissionHandler: (partition: string) => Promise<void>;

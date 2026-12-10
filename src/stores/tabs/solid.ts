@@ -1,10 +1,16 @@
-import { SetStoreFunction, createStore, unwrap } from "solid-js/store";
+import {
+  SetStoreFunction,
+  createStore,
+  reconcile,
+  unwrap,
+} from "solid-js/store";
 import {
   TabStoreDefaults,
   type TabStore,
   type Tab,
   getDefaultTab,
 } from "./common";
+import type { TabScriptOverride } from "../scripts/common";
 import { WebviewTag } from "electron";
 import { createEffect, createMemo } from "solid-js";
 
@@ -105,6 +111,56 @@ export function restoreTab() {
 
 export function setTabActive(id: string) {
   updateAndSyncTabStore("selectedTabId", id);
+}
+
+export function setTabScriptOverride(
+  tabId: string,
+  scriptId: string,
+  override: TabScriptOverride
+) {
+  const tab = tabStore.tabs.find((t) => t.id === tabId);
+  if (!tab) return;
+  const next = { ...(unwrap(tab.config.scriptOverrides) ?? {}) };
+  if (override === "default") {
+    delete next[scriptId];
+  } else {
+    next[scriptId] = override;
+  }
+  updateAndSyncTabStore(
+    "tabs",
+    (t) => t.id === tabId,
+    "config",
+    "scriptOverrides",
+    reconcile(next)
+  );
+}
+
+export function removeScriptOverridesForScript(scriptId: string) {
+  let changed = false;
+  for (const tab of tabStore.tabs) {
+    const current = unwrap(tab.config.scriptOverrides);
+    if (!current || !(scriptId in current)) continue;
+    const next = { ...current };
+    delete next[scriptId];
+    _updateTabStore(
+      "tabs",
+      (t) => t.id === tab.id,
+      "config",
+      "scriptOverrides",
+      reconcile(next)
+    );
+    changed = true;
+  }
+  const closed = unwrap(tabStore.previouslyClosedTab);
+  if (closed?.config.scriptOverrides && scriptId in closed.config.scriptOverrides) {
+    const next = { ...closed.config.scriptOverrides };
+    delete next[scriptId];
+    _updateTabStore("previouslyClosedTab", "config", "scriptOverrides", reconcile(next));
+    changed = true;
+  }
+  if (changed) {
+    syncElectronTabStore();
+  }
 }
 
 export function getActiveWebviewElement() {

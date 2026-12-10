@@ -4,6 +4,7 @@ import { afterEach, beforeEach, vi } from "vitest";
 import { getDefaultSettings } from "../src/stores/settings/common";
 import { TabStoreDefaults } from "../src/stores/tabs/common";
 import { ThemeStoreDefaults } from "../src/stores/themes/common";
+import { ScriptStoreDefaults } from "../src/stores/scripts/common";
 import type { ElectronIPCHandlers } from "../src/ipcHandlersType";
 
 // Install before importing any renderer store: these modules hydrate at import time.
@@ -13,7 +14,8 @@ export function installBridge() {
     "onOpenSettings", "onEditActiveTab", "onCloseActiveTab", "onOpenTabDevTools",
     "onAddNewTab", "onRestoreTab", "onNextTab", "onPreviousTab", "onFirstTab",
     "onLastTab", "onOpenWhatsappLink", "onReloadCustomTitleBar",
-    "onReloadTranslations", "onNewChat", "onOpenThemeManager", "onMessageCount", "onNotificationClick",
+    "onReloadTranslations", "onNewChat", "onOpenThemeManager", "onOpenScriptsManager",
+    "onRunScript", "onMessageCount", "onNotificationClick",
   ];
   const listenersByName = Object.fromEntries(names.map((name) => [name, vi.fn((callback) => {
     const callbacks = listeners.get(name) ?? new Set();
@@ -27,6 +29,7 @@ export function installBridge() {
     electronTabStore: { getStore: vi.fn(async () => TabStoreDefaults()), set: vi.fn(async () => undefined) },
     electronSettingsStore: { getStore: vi.fn(async () => getDefaultSettings()), setSetting: vi.fn(async () => undefined) },
     electronThemeStore: { getStore: vi.fn(async () => ThemeStoreDefaults()), setThemes: vi.fn(async () => undefined) },
+    electronScriptStore: { getStore: vi.fn(async () => ScriptStoreDefaults()), setScripts: vi.fn(async () => undefined) },
     electronIPCHandlers: handlers,
     i18n: { getTranslations: vi.fn(async () => ({ current: {}, fallback: {} })), keyMissing: vi.fn(async () => undefined) },
     showMessageBox: vi.fn(async () => ({ response: 0, checkboxChecked: false })),
