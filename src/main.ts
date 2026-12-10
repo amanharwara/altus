@@ -390,10 +390,9 @@ if (!singleInstanceLock) {
     }
 
     if (webContents.getType() === "webview") {
-      let bypassNextSyntheticInput = false;
+      let dispatchingSyntheticInput = false;
       webContents.on("before-input-event", (event, input) => {
-        if (bypassNextSyntheticInput && input.type === "keyDown") {
-          bypassNextSyntheticInput = false;
+        if (dispatchingSyntheticInput) {
           return;
         }
 
@@ -407,21 +406,21 @@ if (!singleInstanceLock) {
         );
 
         if (action === "insert-new-line") {
-          bypassNextSyntheticInput = true;
-          webContents.sendInputEvent({
-            keyCode: "Shift+Return",
-            type: "keyDown",
-          });
           event.preventDefault();
+          dispatchingSyntheticInput = true;
+          try {
+            sendSyntheticReturn(webContents, ["shift"]);
+          } finally {
+            dispatchingSyntheticInput = false;
+          }
         } else if (action === "send-message") {
-          webContents
-            .executeJavaScript(
-              `document.querySelector('button[aria-label="Send"]')?.click()`
-            )
-            .catch((error) => {
-              console.error(error);
-            });
           event.preventDefault();
+          dispatchingSyntheticInput = true;
+          try {
+            sendSyntheticReturn(webContents);
+          } finally {
+            dispatchingSyntheticInput = false;
+          }
         } else if (action === "block") {
           event.preventDefault();
         }
@@ -430,6 +429,27 @@ if (!singleInstanceLock) {
   });
 
   queueWhatsappLink(process.argv);
+}
+
+function sendSyntheticReturn(
+  webContents: Electron.WebContents,
+  modifiers: Electron.KeyboardInputEvent["modifiers"] = []
+) {
+  webContents.sendInputEvent({
+    type: "keyDown",
+    keyCode: "Return",
+    modifiers,
+  });
+  webContents.sendInputEvent({
+    type: "char",
+    keyCode: "\r",
+    modifiers,
+  });
+  webContents.sendInputEvent({
+    type: "keyUp",
+    keyCode: "Return",
+    modifiers,
+  });
 }
 
 function queueWhatsappLink(argv: string[]) {

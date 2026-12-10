@@ -254,19 +254,6 @@ const FUNCTION_KEY_RE = /^F([1-9]|1[0-9]|2[0-4])$/i;
 function resolveAcceleratorKey(
   event: Pick<KeyboardEvent, "key" | "code">
 ): string | null {
-  const code = event.code ?? "";
-  if (code) {
-    const letterMatch = /^Key([A-Z])$/.exec(code);
-    if (letterMatch) return letterMatch[1];
-
-    const digitMatch = /^Digit([0-9])$/.exec(code);
-    if (digitMatch) return digitMatch[1];
-
-    if (code in CODE_TO_ACCELERATOR_KEY) {
-      return CODE_TO_ACCELERATOR_KEY[code];
-    }
-  }
-
   const key = event.key ?? "";
   if (key in KEY_TO_ACCELERATOR_KEY) {
     return KEY_TO_ACCELERATOR_KEY[key];
@@ -282,6 +269,19 @@ function resolveAcceleratorKey(
   }
   if (ALLOWED_PUNCTUATION.has(key)) {
     return key;
+  }
+
+  const code = event.code ?? "";
+  if (code) {
+    const letterMatch = /^Key([A-Z])$/.exec(code);
+    if (letterMatch) return letterMatch[1];
+
+    const digitMatch = /^Digit([0-9])$/.exec(code);
+    if (digitMatch) return digitMatch[1];
+
+    if (code in CODE_TO_ACCELERATOR_KEY) {
+      return CODE_TO_ACCELERATOR_KEY[code];
+    }
   }
 
   return null;
