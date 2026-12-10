@@ -405,22 +405,24 @@ if (!singleInstanceLock) {
           process.platform
         );
 
-        if (action === "insert-new-line") {
+        if (action === "insert-new-line" || action === "send-message") {
           event.preventDefault();
-          dispatchingSyntheticInput = true;
-          try {
-            sendSyntheticReturn(webContents, ["shift"]);
-          } finally {
-            dispatchingSyntheticInput = false;
-          }
-        } else if (action === "send-message") {
-          event.preventDefault();
-          dispatchingSyntheticInput = true;
-          try {
-            sendSyntheticReturn(webContents);
-          } finally {
-            dispatchingSyntheticInput = false;
-          }
+          const modifiers: Electron.KeyboardInputEvent["modifiers"] =
+            action === "insert-new-line" ? ["shift"] : [];
+          // Defer synthetic input until after before-input-event returns so
+          // Chromium suppresses the original key's follow-up char event (e.g.
+          // bare Enter's "\r" would otherwise insert a second newline).
+          setImmediate(() => {
+            if (webContents.isDestroyed()) {
+              return;
+            }
+            dispatchingSyntheticInput = true;
+            try {
+              sendSyntheticReturn(webContents, modifiers);
+            } finally {
+              dispatchingSyntheticInput = false;
+            }
+          });
         } else if (action === "block") {
           event.preventDefault();
         }

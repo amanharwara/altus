@@ -97,9 +97,14 @@ function createMockWebviewContents() {
 
   return Object.assign(emitter, {
     getType: () => "webview",
+    isDestroyed: vi.fn(() => false),
     sendInputEvent,
     executeJavaScript: vi.fn(),
   });
+}
+
+function flushImmediate() {
+  return new Promise<void>((resolve) => setImmediate(resolve));
 }
 
 async function setupWebviewWithKeybindings(overrides: Partial<Keybindings>) {
@@ -143,6 +148,8 @@ describe("webview messaging shortcut dispatch", () => {
     });
 
     expect(sendEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(webContents.sendInputEvent).not.toHaveBeenCalled();
+    await flushImmediate();
     expect(webContents.executeJavaScript).not.toHaveBeenCalled();
     expect(webContents.sendInputEvent.mock.calls).toEqual([
       [{ type: "keyDown", keyCode: "Return", modifiers: [] }],
@@ -164,6 +171,8 @@ describe("webview messaging shortcut dispatch", () => {
     });
 
     expect(newLineEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(webContents.sendInputEvent).not.toHaveBeenCalled();
+    await flushImmediate();
     expect(webContents.sendInputEvent.mock.calls).toEqual([
       [{ type: "keyDown", keyCode: "Return", modifiers: ["shift"] }],
       [{ type: "char", keyCode: "\r", modifiers: ["shift"] }],
@@ -189,6 +198,8 @@ describe("webview messaging shortcut dispatch", () => {
     });
 
     expect(sendEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(webContents.sendInputEvent).not.toHaveBeenCalled();
+    await flushImmediate();
     expect(webContents.sendInputEvent.mock.calls).toEqual([
       [{ type: "keyDown", keyCode: "Return", modifiers: [] }],
       [{ type: "char", keyCode: "\r", modifiers: [] }],
@@ -209,6 +220,8 @@ describe("webview messaging shortcut dispatch", () => {
     });
 
     expect(newLineEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(webContents.sendInputEvent).not.toHaveBeenCalled();
+    await flushImmediate();
     expect(webContents.sendInputEvent.mock.calls).toEqual([
       [{ type: "keyDown", keyCode: "Return", modifiers: ["shift"] }],
       [{ type: "char", keyCode: "\r", modifiers: ["shift"] }],
@@ -235,6 +248,8 @@ describe("webview messaging shortcut dispatch", () => {
     });
 
     expect(altEnterEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(webContents.sendInputEvent).not.toHaveBeenCalled();
+    await flushImmediate();
     expect(webContents.sendInputEvent.mock.calls).toEqual([
       [{ type: "keyDown", keyCode: "Return", modifiers: [] }],
       [{ type: "char", keyCode: "\r", modifiers: [] }],
@@ -256,6 +271,8 @@ describe("webview messaging shortcut dispatch", () => {
     });
 
     expect(qwertzNewLineEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(webContents.sendInputEvent).not.toHaveBeenCalled();
+    await flushImmediate();
     expect(webContents.sendInputEvent.mock.calls).toEqual([
       [{ type: "keyDown", keyCode: "Return", modifiers: ["shift"] }],
       [{ type: "char", keyCode: "\r", modifiers: ["shift"] }],
@@ -296,6 +313,30 @@ describe("webview messaging shortcut dispatch", () => {
     });
 
     expect(defaultEnter.preventDefault).not.toHaveBeenCalled();
+    await flushImmediate();
     expect(defaultWebContents.sendInputEvent).not.toHaveBeenCalled();
+  });
+
+  it("skips deferred synthetic input if the webview is destroyed before dispatch", async () => {
+    const webContents = await setupWebviewWithKeybindings({
+      sendMessage: "CmdOrCtrl+Return",
+      insertNewLine: "Return",
+    });
+
+    const newLineEvent = { preventDefault: vi.fn() };
+    webContents.emit("before-input-event", newLineEvent, {
+      type: "keyDown",
+      key: "Enter",
+      code: "Enter",
+      shift: false,
+      control: false,
+      alt: false,
+      meta: false,
+    });
+
+    expect(newLineEvent.preventDefault).toHaveBeenCalledTimes(1);
+    webContents.isDestroyed.mockReturnValue(true);
+    await flushImmediate();
+    expect(webContents.sendInputEvent).not.toHaveBeenCalled();
   });
 });
