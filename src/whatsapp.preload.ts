@@ -1,9 +1,61 @@
 import { ipcRenderer, webFrame } from "electron";
 import { Theme } from "./stores/themes/common";
 import { formatSelectedText } from "./utils/webview/formatSelectedText";
+import {
+  createShowcaseMode,
+  type ShowcaseController,
+} from "./utils/webview/showcaseMode";
 import { getLuminance } from "color2k";
 
 let titleElement: HTMLTitleElement;
+let showcaseMode: ShowcaseController | null = null;
+let initialShowcaseMode = false;
+
+if (import.meta.env.DEV) {
+  const controller = createShowcaseMode(document, window);
+  showcaseMode = controller;
+
+  const isShowcaseModeRequested = (): boolean => {
+    try {
+      return Boolean(ipcRenderer.sendSync("is-showcase-mode"));
+    } catch {
+      return false;
+    }
+  };
+
+  initialShowcaseMode = isShowcaseModeRequested();
+
+  const startShowcaseModeWhenReady = () => {
+    if (document.documentElement) {
+      controller.start();
+    } else {
+      document.addEventListener(
+        "DOMContentLoaded",
+        () => {
+          controller.start();
+        },
+        { once: true }
+      );
+    }
+  };
+
+  if (initialShowcaseMode) {
+    startShowcaseModeWhenReady();
+  }
+
+  ipcRenderer.on("set-showcase-mode", (_event, enabled: boolean) => {
+    void webFrame
+      .executeJavaScript(
+        `window.__altusShowcaseMode = ${JSON.stringify(Boolean(enabled))};`
+      )
+      .catch(() => {});
+    if (enabled) {
+      startShowcaseModeWhenReady();
+    } else {
+      controller.stop();
+    }
+  });
+}
 
 window.onload = () => {
   titleElement = document.querySelector("title") as HTMLTitleElement;
@@ -64,6 +116,9 @@ window.onload = () => {
   });
 
   registerTitleElementObserver();
+  if (import.meta.env.DEV && showcaseMode?.isActive()) {
+    showcaseMode.runOnce();
+  }
 };
 
 function getMessageCountFromTitle(title: string) {
@@ -262,18 +317,39 @@ ipcRenderer.on("set-theme", (event, theme: Theme) => {
 });
 
 // Page world is isolated from this preload: wrap Notification there and relay clicks via a DOM event.
-void webFrame.executeJavaScript(`
-  (() => {
-    const Native = window.Notification;
-    window.Notification = class extends Native {
-      constructor(title, options) {
-        super(title, options);
-        this.addEventListener("click", () =>
-          window.dispatchEvent(new CustomEvent("altus-notification-click")));
-      }
-    };
-  })();
-`);
+if (import.meta.env.DEV) {
+  void webFrame.executeJavaScript(`
+    (() => {
+      window.__altusShowcaseMode = ${JSON.stringify(initialShowcaseMode)};
+      const Native = window.Notification;
+      window.Notification = class extends Native {
+        constructor(title, options) {
+          const showcaseActive = Boolean(window.__altusShowcaseMode);
+          const safeTitle = showcaseActive ? "New Message" : title;
+          const safeOptions = showcaseActive && options
+            ? { ...options, body: "You have a new message", icon: undefined }
+            : options;
+          super(safeTitle, safeOptions);
+          this.addEventListener("click", () =>
+            window.dispatchEvent(new CustomEvent("altus-notification-click")));
+        }
+      };
+    })();
+  `);
+} else {
+  void webFrame.executeJavaScript(`
+    (() => {
+      const Native = window.Notification;
+      window.Notification = class extends Native {
+        constructor(title, options) {
+          super(title, options);
+          this.addEventListener("click", () =>
+            window.dispatchEvent(new CustomEvent("altus-notification-click")));
+        }
+      };
+    })();
+  `);
+}
 
 window.addEventListener("altus-notification-click", () => {
   ipcRenderer.send("notification-click", document.body.dataset.tabId);

@@ -10,6 +10,7 @@ import {
   session,
   shell,
   Tray,
+  webContents,
 } from "electron";
 import fs from "fs";
 import path from "path";
@@ -36,6 +37,9 @@ import AutoLaunch from "auto-launch";
 import electronDl from "electron-dl";
 import contextMenu from "electron-context-menu";
 import { isPartitionPermissionGranted } from "./permissions";
+import { isShowcaseModeArgv } from "./utils/cli";
+
+let showcaseMode = import.meta.env.DEV && isShowcaseModeArgv(process.argv);
 
 const windowState = new Store<{
   width: number | null;
@@ -242,6 +246,14 @@ if (!singleInstanceLock) {
   });
 
   app.on("second-instance", (_, argv) => {
+    if (import.meta.env.DEV && isShowcaseModeArgv(argv)) {
+      showcaseMode = true;
+      for (const contents of webContents.getAllWebContents()) {
+        if (contents.getType() === "webview") {
+          contents.send("set-showcase-mode", true);
+        }
+      }
+    }
     queueWhatsappLink(argv);
     const mainWindow = BrowserWindow.getAllWindows()[0];
     if (!mainWindow) return;
@@ -499,6 +511,12 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
   ipcMain.handle("get-whatsapp-preload-path", () => {
     return pathToFileURL(path.join(__dirname, "whatsapp.preload.cjs")).href;
   });
+
+  if (import.meta.env.DEV) {
+    ipcMain.on("is-showcase-mode", (event) => {
+      event.returnValue = showcaseMode;
+    });
+  }
 
   ipcMain.handle("settings-store-get", () => {
     // Repair settings written before the tray dependency existed.

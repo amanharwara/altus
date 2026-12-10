@@ -24,3 +24,14 @@ WhatsApp webview/preload integration and operating-system behavior (tray,
 protocol registration, auto-launch, native dialogs, window management) still
 need manual verification when changed. Do not claim the mocked tests verify
 those integrations.
+
+## Live WhatsApp & Showcase Safety
+
+- **Never send, edit, or delete messages** in WhatsApp, and never mutate live
+  chats, groups, contacts, or account state. Any interaction with a logged-in
+  WhatsApp session must be strictly read-only.
+- When taking screenshots or recording demos of Altus, use the
+  [showcase skill](.agents/skills/showcase/SKILL.md) and launch the dev app
+  with `corepack yarn start -- --showcase` (or `--showcase-mode`) so chat names,
+  profile photos, and messages are obfuscated. Showcase mode is dev-only and
+  excluded from packaged production builds.
