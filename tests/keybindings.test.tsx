@@ -155,6 +155,106 @@ describe("keybindings utilities", () => {
         { allowBareReturn: true }
       )
     ).toEqual({ accelerator: "Return" });
+
+    // Non-QWERTY layouts (e.g. German QWERTZ, French AZERTY) resolve by logical key.
+    expect(
+      keyboardEventToAccelerator(
+        {
+          key: "z",
+          code: "KeyY",
+          ctrlKey: true,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+        },
+        "win32"
+      )
+    ).toEqual({ accelerator: "CmdOrCtrl+Z" });
+
+    expect(
+      keyboardEventToAccelerator(
+        {
+          key: "y",
+          code: "KeyZ",
+          ctrlKey: true,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+        },
+        "win32"
+      )
+    ).toEqual({ accelerator: "CmdOrCtrl+Y" });
+
+    expect(
+      keyboardEventToAccelerator(
+        {
+          key: "-",
+          code: "Slash",
+          ctrlKey: true,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+        },
+        "win32"
+      )
+    ).toEqual({ accelerator: "CmdOrCtrl+-" });
+
+    expect(
+      keyboardEventToAccelerator(
+        {
+          key: "+",
+          code: "BracketRight",
+          ctrlKey: true,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+        },
+        "win32"
+      )
+    ).toEqual({ accelerator: "CmdOrCtrl+Plus" });
+
+    expect(
+      keyboardEventToAccelerator(
+        {
+          key: "a",
+          code: "KeyQ",
+          ctrlKey: true,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+        },
+        "linux"
+      )
+    ).toEqual({ accelerator: "CmdOrCtrl+A" });
+
+    // Shifted digits and AZERTY unshifted number row fall back to physical Digit code.
+    expect(
+      keyboardEventToAccelerator(
+        {
+          key: "!",
+          code: "Digit1",
+          ctrlKey: true,
+          metaKey: false,
+          altKey: false,
+          shiftKey: true,
+        },
+        "linux"
+      )
+    ).toEqual({ accelerator: "CmdOrCtrl+Shift+1" });
+
+    expect(
+      keyboardEventToAccelerator(
+        {
+          key: "&",
+          code: "Digit1",
+          ctrlKey: true,
+          metaKey: false,
+          altKey: false,
+          shiftKey: false,
+        },
+        "linux"
+      )
+    ).toEqual({ accelerator: "CmdOrCtrl+1" });
   });
 
   it("formats accelerators for display and detects conflicts", () => {
@@ -243,6 +343,42 @@ describe("keybindings utilities", () => {
     expect(
       resolveMessagingInputAction(shiftEnterDown, unboundSend, "linux")
     ).toBe("pass");
+
+    // Non-Enter and QWERTZ messaging shortcuts match the logical key.
+    const customQwertz = {
+      sendMessage: "CmdOrCtrl+Z",
+      insertNewLine: "CmdOrCtrl+Y",
+    };
+    expect(
+      resolveMessagingInputAction(
+        {
+          type: "keyDown",
+          key: "z",
+          code: "KeyY",
+          shift: false,
+          control: true,
+          alt: false,
+          meta: false,
+        },
+        customQwertz,
+        "win32"
+      )
+    ).toBe("send-message");
+    expect(
+      resolveMessagingInputAction(
+        {
+          type: "keyDown",
+          key: "y",
+          code: "KeyZ",
+          shift: false,
+          control: true,
+          alt: false,
+          meta: false,
+        },
+        customQwertz,
+        "win32"
+      )
+    ).toBe("insert-new-line");
   });
 });
 
