@@ -39,7 +39,7 @@ import contextMenu from "electron-context-menu";
 import { isPartitionPermissionGranted } from "./permissions";
 import { isShowcaseModeArgv } from "./utils/cli";
 
-let showcaseMode = isShowcaseModeArgv(process.argv);
+let showcaseMode = import.meta.env.DEV && isShowcaseModeArgv(process.argv);
 
 const windowState = new Store<{
   width: number | null;
@@ -246,7 +246,7 @@ if (!singleInstanceLock) {
   });
 
   app.on("second-instance", (_, argv) => {
-    if (isShowcaseModeArgv(argv)) {
+    if (import.meta.env.DEV && isShowcaseModeArgv(argv)) {
       showcaseMode = true;
       for (const contents of webContents.getAllWebContents()) {
         if (contents.getType() === "webview") {
@@ -512,13 +512,11 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
     return pathToFileURL(path.join(__dirname, "whatsapp.preload.cjs")).href;
   });
 
-  ipcMain.on("is-showcase-mode", (event) => {
-    event.returnValue = showcaseMode;
-  });
-
-  ipcMain.handle("is-showcase-mode", () => {
-    return showcaseMode;
-  });
+  if (import.meta.env.DEV) {
+    ipcMain.on("is-showcase-mode", (event) => {
+      event.returnValue = showcaseMode;
+    });
+  }
 
   ipcMain.handle("settings-store-get", () => {
     // Repair settings written before the tray dependency existed.

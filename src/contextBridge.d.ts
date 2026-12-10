@@ -42,6 +42,5 @@ declare global {
     };
     clickMenuItem: (id: string) => Promise<void>;
     platform: NodeJS.Platform;
-    isShowcaseMode: () => Promise<boolean>;
   }
 }

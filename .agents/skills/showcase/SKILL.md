@@ -31,32 +31,25 @@ Altus with WhatsApp Web loaded.
 
 ## Procedure
 
-### 1. Launch Altus in Showcase Mode
+### 1. Launch Altus in Showcase Mode (Dev-Only)
 
-Make sure Node 22 (`.nvmrc`) is active and dependencies are installed, then
-launch Altus with the `--showcase` CLI flag:
+Showcase mode is **dev-only** (`import.meta.env.DEV`) and is stripped out of
+packaged production builds (`yarn package` / `yarn make`). Make sure Node 22
+(`.nvmrc`) is active and dependencies are installed, then launch Altus in dev
+mode with the `--showcase` CLI flag:
 
 - **Development run (Electron Forge):**
   ```sh
   corepack yarn start -- --showcase
   ```
-- **Packaged executable (after `corepack yarn package` or `corepack yarn make`):**
-  ```sh
-  # Linux
-  ./out/Altus-linux-x64/Altus --showcase
-  # macOS
-  ./out/Altus-darwin-arm64/Altus.app/Contents/MacOS/Altus --showcase
-  # Windows
-  .\out\Altus-win32-x64\Altus.exe --showcase
-  ```
-- **Automated capture via Playwright Core:**
-  Pass `"--showcase"` in `_electron.launch({ executablePath, args: ["--showcase", ...] })`.
-  Do **not** commit or leave behind temporary user-data directories containing
+- Do **not** use the packaged executable (`./out/Altus-...`) for showcase
+  captures, because showcase mode is excluded from production bundles.
+- Do **not** commit or leave behind temporary user-data directories containing
   real WhatsApp credentials.
 
-> If Altus is already running without showcase mode, close it first (or launch
-> with `--showcase` so showcase mode is enabled in all webviews) before taking
-> any captures.
+> If a dev Altus instance is already running without showcase mode, close it
+> first (or launch `corepack yarn start -- --showcase` so showcase mode is
+> enabled in all webviews) before taking any captures.
 
 ### 2. Check Login State & Prompt the User
 
@@ -82,10 +75,17 @@ Once WhatsApp Web is loaded and obfuscation is visibly active:
     (without typing, sending, editing, or deleting any messages).
   - Resize the window to a clean aspect ratio (e.g. `1280×800` or `1440×900`)
     for crisp README/doc assets.
-- Capture screenshots or recordings using the appropriate tool:
-  - Playwright Electron `window.screenshot({ path })` / `recordVideo`
-  - Or desktop capture utilities targeting the Altus window (e.g., `grim`,
-    `scrot`, `import`, `ffmpeg` on Linux; `screencapture` on macOS).
+- Capture screenshots or recordings of the **full native OS window** (including
+  the titlebar, native menu bar, and window frame — avoid `window.screenshot()`
+  or `webContents.capturePage()` for final assets, since they omit the native
+  window frame and menu bar):
+  - Bring the Altus window to the front and focus it before capturing.
+  - **Linux (KDE Plasma / Wayland):** `spectacle -a -b -n -o <path>` (or
+    `spectacle -R w` for window recording).
+  - **Linux (other desktop environments):** `grim`, `scrot -u`, `import`, or
+    `ffmpeg` targeting the Altus window.
+  - **macOS:** `screencapture -l <windowId> <path>`.
+  - **Windows:** Capture the Altus window via PowerShell / desktop capture tool.
 
 ### 4. Inspect Captures for PII & Clean Up
 

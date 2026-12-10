@@ -1,34 +1,14 @@
 const SHOWCASE_STYLE_ID = "altus-showcase-style";
+const REDACTED_ATTR = "data-altus-showcase-redacted";
 
-const SHORT_MESSAGES = [
-  "Sounds good!",
-  "On my way now",
-  "Got it, thanks!",
-  "See you at 3",
-  "Looks great to me",
-  "Sure thing!",
-  "Will do shortly",
-  "Thanks for the update",
-  "Almost ready",
-  "Let's do it!",
-];
-
-const MEDIUM_MESSAGES = [
-  "Just shared the updated notes — let me know what you think.",
-  "Are we still meeting up later this afternoon?",
-  "The new theme colors look super clean in dark mode.",
-  "I checked the schedule and Friday morning works best for me.",
-  "Thanks for sending that over, I will review it after lunch.",
-  "Can you take a quick look at the draft before we wrap up?",
-  "Everything is set up on my end, ready whenever you are.",
-  "That worked on the first try, really appreciate the help!",
-];
-
-const LONG_MESSAGES = [
-  "I put together a quick summary of the plan for next week so everyone can review it ahead of time and add any comments before Monday.",
-  "Thanks for walking through all the details earlier. I updated the layout, double-checked the checklist, and everything looks ready to go.",
-  "Let's catch up tomorrow once things settle down a bit — I have a couple of ideas we can try out that should make this much smoother.",
-  "Just finished testing the latest build across a few different setups and it is running smoothly with no issues so far.",
+// Neutral filler words used only to produce natural blurred text shapes.
+// Real text is always overwritten before blurring so it cannot be recovered.
+const REDACTED_WORDS = [
+  "lorem",
+  "ipsum",
+  "dolor",
+  "amet",
+  "consectetur",
 ];
 
 const AVATAR_COLORS = [
@@ -78,10 +58,30 @@ const SAFE_UI_STATUSES = new Set([
   "you",
 ]);
 
-const TIMESTAMP_OR_COUNTER_RE =
-  /^(?:\d{1,2}:\d{2}(?:\s*[ap]m)?|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d+|monday|tuesday|wednesday|thursday|friday|saturday|sunday|yesterday|today)$/i;
+const TIMESTAMP_RE =
+  /^(?:\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:\d{1,2}\s+)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+\d{1,2})?(?:,?\s+\d{4})?|\d+(?:\.\d+)?\s*(?:b|kb|mb|gb)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|yesterday|today)$/i;
 
-const PHONE_NUMBER_RE = /\+?\d[\d\s().-]{6,}\d/g;
+const SMALL_COUNTER_RE = /^\d{1,3}$/;
+
+const SAFE_MAIN_UI_PHRASES = new Set([
+  "click here to get older messages from your phone.",
+  "load earlier messages",
+  "learn more",
+  "forwarded",
+  "forwarded many times",
+  "edited",
+  "this message was deleted",
+  "you deleted this message",
+  "messages and calls are end-to-end encrypted.",
+]);
+
+const SAFE_MAIN_UI_PREFIXES = [
+  "messages and calls are end-to-end encrypted",
+  "use whatsapp on your phone to see older",
+];
+
+const UNREAD_DIVIDER_RE = /^\d+\s+unread\s+messages?$/i;
+const HAS_LETTER_OR_DIGIT_RE = /[\p{L}\p{N}]/u;
 
 export function hashShowcaseSeed(input: string): number {
   let hash = 2166136261;
@@ -92,63 +92,35 @@ export function hashShowcaseSeed(input: string): number {
   return hash >>> 0;
 }
 
+function buildDummyText(
+  seedInput: string,
+  wordCount: number,
+  capitalizeAll = false
+): string {
+  let state = hashShowcaseSeed(seedInput) || 1;
+  const words: string[] = [];
+  for (let i = 0; i < wordCount; i++) {
+    state = Math.imul(state ^ (state >>> 15), 2246822519) >>> 0;
+    const raw = REDACTED_WORDS[state % REDACTED_WORDS.length];
+    const shouldCap = capitalizeAll || i === 0;
+    words.push(shouldCap ? raw[0].toUpperCase() + raw.slice(1) : raw);
+  }
+  return words.join(" ");
+}
+
 export function obfuscateName(original: string): string {
   const trimmed = original.trim();
   if (!trimmed) return original;
-
-  const youSuffixMatch = /(\s*\(You\))$/i.exec(trimmed);
-  const core = youSuffixMatch
-    ? trimmed.slice(0, -youSuffixMatch[1].length).trim()
-    : trimmed;
-
-  if (!core) return original;
-
-  const hash = hashShowcaseSeed(core.toLowerCase());
-  const number = (hash % 99) + 1;
-  const baseName = `Person ${number}`;
-  return youSuffixMatch ? `${baseName}${youSuffixMatch[1]}` : baseName;
-}
-
-export function obfuscatePhoneNumbers(text: string): string {
-  return text.replace(PHONE_NUMBER_RE, (match) => {
-    const hash = hashShowcaseSeed(match);
-    const line = String(100 + (hash % 900)).padStart(4, "0");
-    return `+1 555-${line}`;
-  });
+  return buildDummyText(`name:${trimmed.toLowerCase()}`, 2, true);
 }
 
 export function obfuscateMessageText(original: string): string {
   const trimmed = original.trim();
   if (!trimmed) return original;
 
-  // Handle "Reacted <emoji> to: \"...\"" preview pattern without leaking message text.
-  const reactionMatch = /^(Reacted\s+\S+\s+to:\s*)"?(.+?)"?$/i.exec(trimmed);
-  if (reactionMatch) {
-    const fakeQuoted =
-      SHORT_MESSAGES[hashShowcaseSeed(reactionMatch[2]) % SHORT_MESSAGES.length];
-    return `${reactionMatch[1]}"${fakeQuoted}"`;
-  }
-
-  // Handle "Sender: preview message" in group chat list previews.
-  const senderPrefixMatch = /^([^:]{1,40}):\s+(.+)$/.exec(trimmed);
-  if (
-    senderPrefixMatch &&
-    !/^https?$/i.test(senderPrefixMatch[1].trim()) &&
-    !SAFE_UI_STATUSES.has(senderPrefixMatch[1].trim().toLowerCase())
-  ) {
-    const fakeSender = obfuscateName(senderPrefixMatch[1]);
-    const fakeBody = obfuscateMessageText(senderPrefixMatch[2]);
-    return `${fakeSender}: ${fakeBody}`;
-  }
-
-  const hash = hashShowcaseSeed(trimmed);
-  if (trimmed.length <= 28) {
-    return SHORT_MESSAGES[hash % SHORT_MESSAGES.length];
-  }
-  if (trimmed.length <= 90) {
-    return MEDIUM_MESSAGES[hash % MEDIUM_MESSAGES.length];
-  }
-  return LONG_MESSAGES[hash % LONG_MESSAGES.length];
+  // Map to coarse length buckets so neither real content nor exact length leaks.
+  const wordCount = trimmed.length <= 28 ? 3 : trimmed.length <= 90 ? 9 : 18;
+  return buildDummyText(`msg:${trimmed}`, wordCount, false);
 }
 
 export function obfuscateSubtitle(original: string): string {
@@ -164,45 +136,13 @@ export function obfuscateSubtitle(original: string): string {
     return original;
   }
 
-  // Group chat participant list ("Alice, Bob, Charlie, You")
-  if (trimmed.includes(",")) {
-    return trimmed
-      .split(",")
-      .map((part) => {
-        const clean = part.trim();
-        if (!clean) return clean;
-        if (clean.toLowerCase() === "you") return clean;
-        return obfuscateName(clean);
-      })
-      .join(", ");
-  }
-
-  if (PHONE_NUMBER_RE.test(trimmed)) {
-    PHONE_NUMBER_RE.lastIndex = 0;
-    return obfuscatePhoneNumbers(trimmed);
-  }
-
-  return obfuscateName(trimmed);
+  return buildDummyText(`sub:${trimmed}`, trimmed.includes(",") ? 4 : 2, true);
 }
 
-function getInitials(name: string): string {
-  const clean = name.replace(/\s*\(You\)$/i, "").trim();
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-export function createAvatarDataUri(seed: string, displayName?: string): string {
+export function createAvatarDataUri(seed: string): string {
   const hash = hashShowcaseSeed(seed || "avatar");
   const bg = AVATAR_COLORS[hash % AVATAR_COLORS.length];
-  const initials = displayName ? getInitials(displayName) : "";
-
-  const inner = initials
-    ? `<text x="50%" y="53%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="system-ui, -apple-system, sans-serif" font-size="36" font-weight="600">${initials}</text>`
-    : `<circle cx="48" cy="36" r="14" fill="rgba(255,255,255,0.88)"/><path d="M22 82c4-15 15-23 26-23s22 8 26 23" fill="rgba(255,255,255,0.88)"/>`;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="${bg}"/>${inner}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="${bg}"/><circle cx="48" cy="36" r="14" fill="rgba(255,255,255,0.88)"/><path d="M22 82c4-15 15-23 26-23s22 8 26 23" fill="rgba(255,255,255,0.88)"/></svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
@@ -222,17 +162,135 @@ function isEmojiImage(img: HTMLImageElement): boolean {
   return false;
 }
 
+function isBrandIconImage(img: HTMLImageElement): boolean {
+  if (/meta\s*ai/i.test(img.alt ?? "")) return true;
+  return Boolean(
+    img.closest('[aria-label*="meta ai" i], [title*="meta ai" i]')
+  );
+}
+
+function parseUrlHostname(src: string): string | null {
+  try {
+    return new URL(src, "https://web.whatsapp.com").hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function isStaticAssetUrl(src: string): boolean {
+  const lower = src.trim().toLowerCase();
+  if (!lower) return true;
+  if (lower.startsWith("data:image/svg+xml")) return true;
+  if (lower.startsWith("data:image/gif;base64,r0lgodlhaqab")) return true;
+  if (lower.startsWith("blob:") || lower.startsWith("data:")) return false;
+
+  const hostname = parseUrlHostname(src);
+  if (!hostname) return false;
+  if (hostname === "static.whatsapp.net" || hostname.startsWith("static.")) {
+    return true;
+  }
+  if (hostname === "web.whatsapp.com" && lower.includes("/img/")) {
+    return true;
+  }
+  return false;
+}
+
+function isWhatsAppProfilePhotoUrl(src: string): boolean {
+  if (isStaticAssetUrl(src)) return false;
+  const hostname = parseUrlHostname(src);
+  if (!hostname) return false;
+  if (hostname === "pps.whatsapp.net") return true;
+  if (hostname === "mmg.whatsapp.net") return false;
+  if (
+    (hostname.endsWith(".whatsapp.net") || hostname.endsWith(".fbcdn.net")) &&
+    src.includes("/t61.")
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isWhatsAppUserContentUrl(src: string): boolean {
+  if (isStaticAssetUrl(src)) return false;
+  const lower = src.trim().toLowerCase();
+  if (lower.startsWith("blob:")) return true;
+  const hostname = parseUrlHostname(src);
+  if (!hostname) return false;
+  return (
+    hostname === "pps.whatsapp.net" ||
+    hostname === "mmg.whatsapp.net" ||
+    hostname.endsWith(".whatsapp.net") ||
+    hostname.endsWith(".fbcdn.net")
+  );
+}
+
+function parseFirstSrcsetUrl(srcset: string | null): string {
+  const trimmed = srcset?.trim();
+  if (!trimmed) return "";
+  return trimmed.split(",")[0]?.trim().split(/\s+/)[0] ?? "";
+}
+
+function getPictureSourceUrl(img: HTMLImageElement): string {
+  const parent = img.parentElement;
+  if (!parent || parent.tagName !== "PICTURE") return "";
+  const sources = parent.querySelectorAll("source[srcset]");
+  for (const source of sources) {
+    const candidate = parseFirstSrcsetUrl(source.getAttribute("srcset"));
+    if (candidate && !isStaticAssetUrl(candidate)) {
+      return candidate;
+    }
+  }
+  return "";
+}
+
+function getImageSource(img: HTMLImageElement): string {
+  const srcsetUrl = parseFirstSrcsetUrl(img.getAttribute("srcset"));
+  if (srcsetUrl && !isStaticAssetUrl(srcsetUrl)) return srcsetUrl;
+
+  const pictureUrl = getPictureSourceUrl(img);
+  if (pictureUrl) return pictureUrl;
+
+  const src = img.getAttribute("src")?.trim();
+  if (src) return src;
+
+  return srcsetUrl;
+}
+
+const AVATAR_CONTAINER_SELECTOR = [
+  "header",
+  "nav",
+  "aside",
+  '[role="navigation"]',
+  "[data-navbar-item]",
+  '[data-testid*="avatar"]',
+  '[data-testid*="drawer"]',
+  '[data-testid*="profile"]',
+  '[aria-label*="profile" i]',
+  '[title*="profile" i]',
+].join(", ");
+
 function isInsideLoginQr(el: Element): boolean {
   return Boolean(
     el.closest('[data-ref], [data-testid="qrcode"], .landing-wrapper')
   );
 }
 
-function isSafeNonPiiText(text: string): boolean {
+function isSafeNonPiiText(
+  text: string,
+  options: { allowSmallCounter?: boolean } = {}
+): boolean {
   const trimmed = text.trim();
   if (!trimmed) return true;
-  if (TIMESTAMP_OR_COUNTER_RE.test(trimmed)) return true;
-  if (SAFE_UI_STATUSES.has(trimmed.toLowerCase())) return true;
+  if (!HAS_LETTER_OR_DIGIT_RE.test(trimmed)) return true;
+  if (options.allowSmallCounter && SMALL_COUNTER_RE.test(trimmed)) return true;
+  if (TIMESTAMP_RE.test(trimmed)) return true;
+  const lower = trimmed.toLowerCase();
+  if (SAFE_UI_STATUSES.has(lower)) return true;
+  if (SAFE_MAIN_UI_PHRASES.has(lower)) return true;
+  if (UNREAD_DIVIDER_RE.test(trimmed)) return true;
+  if (SAFE_MAIN_UI_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
+    return true;
+  }
   return false;
 }
 
@@ -256,15 +314,25 @@ export function createShowcaseMode(
   // updates with new real content are re-obfuscated without infinite loops.
   const writtenNodeText = new WeakMap<Node, string>();
   const writtenTitleAttr = new WeakMap<Element, string>();
+  const writtenPrePlainText = new WeakMap<Element, string>();
   const writtenImgSrc = new WeakMap<HTMLImageElement, string>();
+  const writtenSvgHref = new WeakMap<Element, string>();
+  const writtenBgImage = new WeakMap<HTMLElement, string>();
 
   const injectFailSafeCss = () => {
     if (doc.getElementById(SHOWCASE_STYLE_ID)) return;
     const style = doc.createElement("style");
     style.id = SHOWCASE_STYLE_ID;
     style.textContent = `
+      [${REDACTED_ATTR}="1"] {
+        filter: blur(4.5px) !important;
+        user-select: none !important;
+      }
       img[src*="pps.whatsapp.net"]:not([data-altus-showcase-avatar="1"]),
-      img[src*="mmg.whatsapp.net"]:not([data-altus-showcase-media="1"]) {
+      img[src*="cdn.whatsapp.net"]:not([data-altus-showcase-avatar="1"]):not([data-altus-showcase-media="1"]),
+      img[src*="fna.whatsapp.net"]:not([data-altus-showcase-avatar="1"]):not([data-altus-showcase-media="1"]),
+      img[src*="mmg.whatsapp.net"]:not([data-altus-showcase-media="1"]),
+      img[src*="fbcdn.net"]:not([src*="static."]):not([data-altus-showcase-avatar="1"]):not([data-altus-showcase-media="1"]) {
         visibility: hidden !important;
       }
       #main video {
@@ -274,6 +342,30 @@ export function createShowcaseMode(
     (doc.head ?? doc.documentElement).appendChild(style);
   };
 
+  const clearRedactedMark = (container: Element) => {
+    container.removeAttribute(REDACTED_ATTR);
+    container
+      .querySelectorAll(`[${REDACTED_ATTR}]`)
+      .forEach((el) => el.removeAttribute(REDACTED_ATTR));
+  };
+
+  const sanitizeTitleAttr = (
+    el: Element,
+    transform: (original: string) => string
+  ) => {
+    if (el.classList.contains("emoji") || el.hasAttribute("data-plain-text")) {
+      return;
+    }
+    const titleAttr = el.getAttribute("title");
+    if (!titleAttr || writtenTitleAttr.get(el) === titleAttr) return;
+    if (!HAS_LETTER_OR_DIGIT_RE.test(titleAttr)) return;
+    const fakeTitle = transform(titleAttr);
+    writtenTitleAttr.set(el, fakeTitle);
+    if (fakeTitle !== titleAttr) {
+      el.setAttribute("title", fakeTitle);
+    }
+  };
+
   const replaceLeafText = (
     container: Element,
     transform: (original: string) => string
@@ -281,13 +373,12 @@ export function createShowcaseMode(
     if (isInsideLoginQr(container)) return null;
     if (container.closest('[data-altus-picker="true"]')) return null;
 
-    // Update title attribute if present and not already written by us.
-    const titleAttr = container.getAttribute("title");
-    if (titleAttr && writtenTitleAttr.get(container) !== titleAttr) {
-      const fakeTitle = transform(titleAttr);
-      writtenTitleAttr.set(container, fakeTitle);
-      container.setAttribute("title", fakeTitle);
-    }
+    // Sanitize title attributes on the container and any nested elements
+    // (e.g. links or mentions inside messages) so hover tooltips never leak PII.
+    sanitizeTitleAttr(container, transform);
+    container.querySelectorAll("[title]").forEach((el) => {
+      sanitizeTitleAttr(el, transform);
+    });
 
     // Walk direct/descendant text nodes while keeping inline icons/emojis intact.
     const textNodes: Text[] = [];
@@ -302,11 +393,29 @@ export function createShowcaseMode(
 
     if (textNodes.length === 0) return null;
 
-    // If all text nodes still hold our exact obfuscated strings, skip.
+    // Pick a plain (non-mention/non-link) text node when multiple nodes exist
+    // so dummy text inherits normal message styling instead of mention accent color.
+    let targetIndex = 0;
+    if (textNodes.length > 1) {
+      const plainIdx = textNodes.findIndex(
+        (n) =>
+          !n.parentElement?.closest(
+            'a, [data-mention-jid], .matched-mention, [role="button"]'
+          )
+      );
+      if (plainIdx >= 0) {
+        targetIndex = plainIdx;
+      }
+    }
+
+    const blurTarget = textNodes[targetIndex].parentElement ?? container;
+
+    // If all text nodes still hold our exact obfuscated strings, ensure blur stays applied.
     const allUnchanged = textNodes.every(
       (textNode) => writtenNodeText.get(textNode) === textNode.nodeValue
     );
     if (allUnchanged) {
+      blurTarget.setAttribute(REDACTED_ATTR, "1");
       return textNodes.map((n) => n.nodeValue ?? "").join(" ").trim();
     }
 
@@ -318,48 +427,83 @@ export function createShowcaseMode(
     if (!combinedOriginal) return null;
 
     const fake = transform(combinedOriginal);
-    writtenNodeText.set(textNodes[0], fake);
-    textNodes[0].nodeValue = fake;
-    for (let i = 1; i < textNodes.length; i++) {
-      writtenNodeText.set(textNodes[i], "");
-      textNodes[i].nodeValue = "";
+    if (fake === combinedOriginal) {
+      clearRedactedMark(container);
+      return combinedOriginal;
     }
+
+    for (let i = 0; i < textNodes.length; i++) {
+      const value = i === targetIndex ? fake : "";
+      writtenNodeText.set(textNodes[i], value);
+      textNodes[i].nodeValue = value;
+    }
+    blurTarget.setAttribute(REDACTED_ATTR, "1");
     return fake;
   };
 
-  const obfuscateAvatarImage = (
-    img: HTMLImageElement,
-    seed: string,
-    displayName?: string
-  ) => {
-    if (isEmojiImage(img) || isInsideLoginQr(img)) return;
-    const currentSrc = img.getAttribute("src") ?? "";
-    if (!currentSrc) return;
-    if (writtenImgSrc.get(img) === currentSrc) return;
+  const redactIfUnsafe = (
+    el: Element,
+    transform: (original: string) => string,
+    options?: { allowSmallCounter?: boolean; readTitle?: boolean }
+  ): string | null => {
+    const raw =
+      (options?.readTitle ? el.getAttribute("title") : null) ??
+      el.textContent ??
+      "";
+    if (!isSafeNonPiiText(raw, options)) {
+      return replaceLeafText(el, transform);
+    }
+    clearRedactedMark(el);
+    return null;
+  };
 
-    const fakeUri = createAvatarDataUri(seed || currentSrc, displayName);
-    writtenImgSrc.set(img, fakeUri);
-    img.setAttribute("src", fakeUri);
-    img.removeAttribute("srcset");
-    img.setAttribute("data-altus-showcase-avatar", "1");
-    if (img.alt) {
-      img.alt = displayName ?? "Profile photo";
+  const clearPictureSources = (img: HTMLImageElement) => {
+    const parent = img.parentElement;
+    if (parent && parent.tagName === "PICTURE") {
+      parent.querySelectorAll("source[srcset]").forEach((source) => {
+        source.removeAttribute("srcset");
+      });
     }
   };
 
-  const obfuscateMediaImage = (img: HTMLImageElement) => {
-    if (isEmojiImage(img) || isInsideLoginQr(img)) return;
-    const currentSrc = img.getAttribute("src") ?? "";
-    if (!currentSrc) return;
-    if (writtenImgSrc.get(img) === currentSrc) return;
+  const obfuscateImage = (
+    img: HTMLImageElement,
+    kind: "avatar" | "media",
+    seed?: string
+  ) => {
+    if (
+      isEmojiImage(img) ||
+      isInsideLoginQr(img) ||
+      (kind === "avatar" && isBrandIconImage(img))
+    ) {
+      return;
+    }
+    const currentSrc = getImageSource(img);
+    if (!currentSrc || isStaticAssetUrl(currentSrc)) return;
+    if (writtenImgSrc.get(img) === currentSrc) {
+      clearPictureSources(img);
+      if (img.hasAttribute("srcset")) {
+        img.removeAttribute("srcset");
+      }
+      return;
+    }
 
-    const fakeUri = createMediaPlaceholderDataUri(currentSrc);
+    const fakeUri =
+      kind === "avatar"
+        ? createAvatarDataUri(seed || currentSrc)
+        : createMediaPlaceholderDataUri(currentSrc);
     writtenImgSrc.set(img, fakeUri);
+    clearPictureSources(img);
     img.setAttribute("src", fakeUri);
     img.removeAttribute("srcset");
-    img.setAttribute("data-altus-showcase-media", "1");
+    img.setAttribute(
+      kind === "avatar"
+        ? "data-altus-showcase-avatar"
+        : "data-altus-showcase-media",
+      "1"
+    );
     if (img.alt) {
-      img.alt = "Shared photo";
+      img.alt = kind === "avatar" ? "Profile photo" : "Shared photo";
     }
   };
 
@@ -380,12 +524,9 @@ export function createShowcaseMode(
         row.querySelector("span[title]");
 
       if (explicitTitle) {
-        const raw =
-          explicitTitle.getAttribute("title") ?? explicitTitle.textContent ?? "";
-        if (!isSafeNonPiiText(raw)) {
-          fakeRowName =
-            replaceLeafText(explicitTitle, obfuscateName) ?? undefined;
-        }
+        fakeRowName =
+          redactIfUnsafe(explicitTitle, obfuscateName, { readTitle: true }) ??
+          undefined;
       }
 
       // 2. Last message preview (secondary text in the chat list item)
@@ -396,28 +537,24 @@ export function createShowcaseMode(
 
       let obfuscatedPreview = false;
       if (explicitSecondary && explicitSecondary !== explicitTitle) {
-        const raw =
-          explicitSecondary.getAttribute("title") ??
-          explicitSecondary.textContent ??
-          "";
-        if (!isSafeNonPiiText(raw)) {
-          replaceLeafText(explicitSecondary, obfuscateMessageText);
-          obfuscatedPreview = true;
-        }
+        obfuscatedPreview = Boolean(
+          redactIfUnsafe(explicitSecondary, obfuscateMessageText, {
+            readTitle: true,
+          })
+        );
       }
+
+      const isDistinctFromTitle = (el: Element) =>
+        el !== explicitTitle &&
+        !explicitTitle?.contains(el) &&
+        !el.contains(explicitTitle as Node);
 
       if (!obfuscatedPreview) {
         // Fallback for WhatsApp markup without data-testid: find secondary preview spans
-        const titledSpans = Array.from(row.querySelectorAll("span[title]")).filter(
-          (el) =>
-            el !== explicitTitle &&
-            !explicitTitle?.contains(el) &&
-            !el.contains(explicitTitle as Node)
-        );
-        for (const span of titledSpans) {
-          const raw = span.getAttribute("title") ?? span.textContent ?? "";
-          if (!isSafeNonPiiText(raw)) {
-            replaceLeafText(span, obfuscateMessageText);
+        for (const span of Array.from(row.querySelectorAll("span[title]")).filter(
+          isDistinctFromTitle
+        )) {
+          if (redactIfUnsafe(span, obfuscateMessageText, { readTitle: true })) {
             obfuscatedPreview = true;
           }
         }
@@ -428,27 +565,19 @@ export function createShowcaseMode(
           row.querySelectorAll('span[dir="ltr"], span[dir="auto"]')
         ).filter(
           (el) =>
-            el !== explicitTitle &&
-            !explicitTitle?.contains(el) &&
-            !el.contains(explicitTitle as Node) &&
+            isDistinctFromTitle(el) &&
             !el.querySelector('span[dir="ltr"], span[dir="auto"]')
         );
         for (const span of dirSpans) {
-          const raw = span.textContent ?? "";
-          if (!isSafeNonPiiText(raw)) {
-            replaceLeafText(span, obfuscateMessageText);
-          }
+          redactIfUnsafe(span, obfuscateMessageText, {
+            allowSmallCounter: true,
+          });
         }
       }
 
       // 3. Row profile photo
-      const avatars = row.querySelectorAll("img");
-      avatars.forEach((img) => {
-        obfuscateAvatarImage(
-          img,
-          fakeRowName ?? `chat-row-${index}`,
-          fakeRowName
-        );
+      row.querySelectorAll("img").forEach((img) => {
+        obfuscateImage(img, "avatar", fakeRowName ?? `chat-row-${index}`);
       });
     });
   };
@@ -466,30 +595,24 @@ export function createShowcaseMode(
       header.querySelector('span[dir="auto"]');
 
     if (titleEl) {
-      const raw = titleEl.getAttribute("title") ?? titleEl.textContent ?? "";
-      if (!isSafeNonPiiText(raw)) {
-        fakeHeaderName = replaceLeafText(titleEl, obfuscateName) ?? undefined;
-      }
+      fakeHeaderName =
+        redactIfUnsafe(titleEl, obfuscateName, { readTitle: true }) ??
+        undefined;
     }
 
     // Subtitle / group participant list
-    const subtitleCandidates = header.querySelectorAll(
-      '[data-testid="conversation-info-header-chat-subtitle"], span[title]'
-    );
-    subtitleCandidates.forEach((el) => {
-      if (el === titleEl) return;
-      const raw = el.getAttribute("title") ?? el.textContent ?? "";
-      if (!isSafeNonPiiText(raw)) {
-        replaceLeafText(el, obfuscateSubtitle);
-      }
-    });
+    header
+      .querySelectorAll(
+        '[data-testid="conversation-info-header-chat-subtitle"], span[title]'
+      )
+      .forEach((el) => {
+        if (el !== titleEl) {
+          redactIfUnsafe(el, obfuscateSubtitle, { readTitle: true });
+        }
+      });
 
     header.querySelectorAll("img").forEach((img) => {
-      obfuscateAvatarImage(
-        img,
-        fakeHeaderName ?? "active-chat-header",
-        fakeHeaderName
-      );
+      obfuscateImage(img, "avatar", fakeHeaderName ?? "active-chat-header");
     });
   };
 
@@ -500,19 +623,21 @@ export function createShowcaseMode(
     // Sanitize data-pre-plain-text metadata attributes (contain real sender names).
     main.querySelectorAll("[data-pre-plain-text]").forEach((el) => {
       const attr = el.getAttribute("data-pre-plain-text");
-      if (!attr || attr.includes("[Showcase]")) return;
+      if (!attr || writtenPrePlainText.get(el) === attr) return;
       const match = /^(\[[^\]]+\]\s*)(.+?)(:\s*)$/.exec(attr);
-      if (match) {
-        el.setAttribute(
-          "data-pre-plain-text",
-          `${match[1]}${obfuscateName(match[2])}${match[3]}`
-        );
-      } else {
-        el.setAttribute("data-pre-plain-text", "[Showcase] ");
+      const nextAttr = match
+        ? `${match[1]}${obfuscateName(match[2])}${match[3]}`
+        : "[Showcase] ";
+      writtenPrePlainText.set(el, nextAttr);
+      if (nextAttr !== attr) {
+        el.setAttribute("data-pre-plain-text", nextAttr);
       }
     });
 
-    // Obfuscate message text bodies (never touch the message composer in footer)
+    // Obfuscate message text bodies (never touch the message composer in footer).
+    // Process outermost .selectable-text containers as a whole so mentions and
+    // adjacent sibling spans inside a message are never partially skipped.
+    // Always redact user-authored messages (including numeric PINs/OTPs/phone numbers).
     const messageBodies = main.querySelectorAll(
       ".selectable-text, [data-testid='msg-text'], .copyable-text span[dir='ltr'], .copyable-text span[dir='rtl']"
     );
@@ -520,24 +645,50 @@ export function createShowcaseMode(
       if (el.closest('footer, [contenteditable="true"], [role="textbox"]')) {
         return;
       }
-      // Skip elements that contain nested selectable-text children to avoid double-processing.
-      if (el.querySelector(".selectable-text")) return;
+      if (el.parentElement?.closest(".selectable-text")) return;
+      if (
+        !el.classList.contains("selectable-text") &&
+        el.querySelector(".selectable-text")
+      ) {
+        return;
+      }
       const raw = el.textContent ?? "";
-      if (!isSafeNonPiiText(raw)) {
+      if (HAS_LETTER_OR_DIGIT_RE.test(raw)) {
         replaceLeafText(el, obfuscateMessageText);
+      } else {
+        clearRedactedMark(el);
       }
     });
 
-    // Obfuscate group sender names and quoted message authors/bodies
-    const authorElements = main.querySelectorAll(
-      '[data-testid="author"], [data-testid="quoted-message"] span[dir="auto"]'
-    );
-    authorElements.forEach((el) => {
-      if (el.closest(".selectable-text")) return;
-      const raw = el.textContent ?? "";
-      if (!isSafeNonPiiText(raw)) {
-        replaceLeafText(el, obfuscateName);
+    // Catch-all for remaining text inside #main (group authors, quoted replies,
+    // system notices like "<Name> left.", message history notices, link previews).
+    // Check writtenNodeText instead of excluding redacted ancestors so recycled
+    // DOM nodes whose text changed are always overwritten before blurring.
+    const MAIN_EXCLUDED_SELECTOR =
+      'header, footer, [contenteditable="true"], [role="textbox"], [data-altus-picker="true"]';
+    const walker = doc.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    const remainingContainers = new Set<Element>();
+    let textNode = walker.nextNode();
+    while (textNode) {
+      const value = textNode.nodeValue ?? "";
+      if (value.trim().length > 0 && writtenNodeText.get(textNode) !== value) {
+        const parent = textNode.parentElement;
+        if (parent && !parent.closest(MAIN_EXCLUDED_SELECTOR)) {
+          const container =
+            parent.closest('[role="row"] span[dir="auto"], span[dir="auto"], p') ??
+            parent;
+          if (!container.closest(MAIN_EXCLUDED_SELECTOR)) {
+            remainingContainers.add(container);
+          }
+        }
       }
+      textNode = walker.nextNode();
+    }
+
+    remainingContainers.forEach((container) => {
+      redactIfUnsafe(container, obfuscateMessageText, {
+        allowSmallCounter: true,
+      });
     });
 
     // Obfuscate in-chat images (photos, stickers, link preview images)
@@ -546,15 +697,18 @@ export function createShowcaseMode(
     );
     msgContainers.forEach((msg) => {
       msg.querySelectorAll("img").forEach((img) => {
-        const src = img.getAttribute("src") ?? "";
-        if (src.includes("pps.whatsapp.net")) {
-          obfuscateAvatarImage(img, src);
-        } else if (
-          src.startsWith("blob:") ||
-          src.includes("mmg.whatsapp.net") ||
-          (src.startsWith("data:image/") && !src.startsWith("data:image/svg+xml"))
+        const src = getImageSource(img);
+        if (!src || isStaticAssetUrl(src)) return;
+        if (
+          isWhatsAppProfilePhotoUrl(src) ||
+          Boolean(img.closest('[data-testid*="avatar"]'))
         ) {
-          obfuscateMediaImage(img);
+          obfuscateImage(img, "avatar", src);
+        } else if (
+          isWhatsAppUserContentUrl(src) ||
+          src.startsWith("data:image/")
+        ) {
+          obfuscateImage(img, "media");
         }
       });
     });
@@ -564,22 +718,74 @@ export function createShowcaseMode(
     // Catch ALL remaining profile photos anywhere on the page (including the
     // user's own avatar in the left navigation rail and info drawers).
     doc.querySelectorAll("img").forEach((img) => {
-      if (isEmojiImage(img) || isInsideLoginQr(img)) return;
-      const src = img.getAttribute("src") ?? "";
-      if (!src || writtenImgSrc.get(img) === src) return;
+      if (img.closest('[data-altus-picker="true"]')) return;
+      const src = getImageSource(img);
+      if (!src || isStaticAssetUrl(src)) return;
 
-      if (src.includes("pps.whatsapp.net")) {
-        obfuscateAvatarImage(img, src);
-      } else if (src.includes("mmg.whatsapp.net")) {
-        obfuscateMediaImage(img);
+      if (src.includes("mmg.whatsapp.net")) {
+        obfuscateImage(img, "media");
       } else if (
-        img.closest("header, nav, [data-testid*='avatar'], [data-testid*='drawer']") &&
-        (src.startsWith("blob:") ||
-          (src.startsWith("data:image/") && !src.startsWith("data:image/svg+xml")))
+        isWhatsAppUserContentUrl(src) ||
+        Boolean(img.closest(AVATAR_CONTAINER_SELECTOR))
       ) {
-        obfuscateAvatarImage(img, src);
+        obfuscateImage(img, "avatar", src);
       }
     });
+
+    // Catch SVG-masked avatars (<svg><image href="..." /></svg>) used in navbars/drawers.
+    const XLINK_NS = "http://www.w3.org/1999/xlink";
+    doc.querySelectorAll("image").forEach((el) => {
+      if (isInsideLoginQr(el) || el.closest('[data-altus-picker="true"]')) {
+        return;
+      }
+      const href =
+        el.getAttribute("href") ??
+        el.getAttributeNS(XLINK_NS, "href") ??
+        el.getAttribute("xlink:href") ??
+        "";
+      if (!href || writtenSvgHref.get(el) === href || isStaticAssetUrl(href)) {
+        return;
+      }
+      if (
+        isWhatsAppUserContentUrl(href) ||
+        Boolean(el.closest(AVATAR_CONTAINER_SELECTOR))
+      ) {
+        const fakeUri = createAvatarDataUri(href);
+        writtenSvgHref.set(el, fakeUri);
+        el.setAttribute("href", fakeUri);
+        if (el.hasAttributeNS(XLINK_NS, "href")) {
+          el.setAttributeNS(XLINK_NS, "xlink:href", fakeUri);
+        }
+        if (el.hasAttribute("xlink:href")) {
+          el.setAttribute("xlink:href", fakeUri);
+        }
+        el.setAttribute("data-altus-showcase-avatar", "1");
+      }
+    });
+
+    // Catch profile photos rendered via inline CSS background / background-image.
+    doc
+      .querySelectorAll<HTMLElement>('[style*="background"]')
+      .forEach((el) => {
+        if (isInsideLoginQr(el) || el.closest('[data-altus-picker="true"]')) {
+          return;
+        }
+        const bg = el.style.backgroundImage || el.style.background;
+        if (!bg || bg === "none" || writtenBgImage.get(el) === bg) return;
+        const urlMatch = /url\(["']?([^"')]+)["']?\)/i.exec(bg);
+        if (!urlMatch) return;
+        const url = urlMatch[1];
+        if (!url || isStaticAssetUrl(url)) return;
+        if (
+          isWhatsAppUserContentUrl(url) ||
+          Boolean(el.closest(AVATAR_CONTAINER_SELECTOR))
+        ) {
+          const fakeUri = createAvatarDataUri(url);
+          el.style.backgroundImage = `url("${fakeUri}")`;
+          writtenBgImage.set(el, el.style.backgroundImage);
+          el.setAttribute("data-altus-showcase-avatar", "1");
+        }
+      });
   };
 
   const runOnce = () => {
@@ -616,15 +822,35 @@ export function createShowcaseMode(
     runOnce();
 
     if (typeof MutationObserver !== "undefined" && doc.documentElement) {
-      observer = new MutationObserver(() => {
-        scheduleRun();
+      observer = new MutationObserver((mutations) => {
+        const relevant = mutations.some((mutation) => {
+          if (
+            mutation.type !== "attributes" ||
+            mutation.attributeName !== "style"
+          ) {
+            return true;
+          }
+          const target = mutation.target as HTMLElement;
+          return Boolean(target.style?.backgroundImage);
+        });
+        if (relevant) {
+          scheduleRun();
+        }
       });
       observer.observe(doc.documentElement, {
         childList: true,
         subtree: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ["src", "title", "data-pre-plain-text"],
+        attributeFilter: [
+          "src",
+          "srcset",
+          "href",
+          "xlink:href",
+          "style",
+          "title",
+          "data-pre-plain-text",
+        ],
       });
     }
   };
@@ -635,6 +861,9 @@ export function createShowcaseMode(
     observer?.disconnect();
     observer = null;
     doc.getElementById(SHOWCASE_STYLE_ID)?.remove();
+    doc
+      .querySelectorAll(`[${REDACTED_ATTR}]`)
+      .forEach((el) => el.removeAttribute(REDACTED_ATTR));
   };
 
   return {

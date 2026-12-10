@@ -31,6 +31,7 @@ those integrations.
   chats, groups, contacts, or account state. Any interaction with a logged-in
   WhatsApp session must be strictly read-only.
 - When taking screenshots or recording demos of Altus, use the
-  [showcase skill](.agents/skills/showcase/SKILL.md) and always launch the app
-  with `--showcase` (or `--showcase-mode`) so chat names, profile photos, and
-  messages are obfuscated.
+  [showcase skill](.agents/skills/showcase/SKILL.md) and launch the dev app
+  with `corepack yarn start -- --showcase` (or `--showcase-mode`) so chat names,
+  profile photos, and messages are obfuscated. Showcase mode is dev-only and
+  excluded from packaged production builds.
