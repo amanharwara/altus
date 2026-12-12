@@ -33,6 +33,9 @@ vi.mock("electron", async () => {
     ipcMain: Object.assign(new EventEmitter(), { handle: vi.fn() }),
     Menu: { buildFromTemplate: vi.fn(), setApplicationMenu: vi.fn() },
     nativeImage: { createFromPath: vi.fn() },
+    nativeTheme: Object.assign(new EventEmitter(), {
+      shouldUseDarkColors: true,
+    }),
     clipboard: {},
     dialog: {},
     MenuItem: {},

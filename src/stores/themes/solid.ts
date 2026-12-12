@@ -1,18 +1,33 @@
 import { createStore, unwrap } from "solid-js/store";
-import { ThemeStoreDefaults, type ThemeStore, Theme } from "./common";
-import { createEffect } from "solid-js";
+import {
+  ThemeStoreDefaults,
+  type ThemeStore,
+  type Theme,
+  type CustomAppTheme,
+} from "./common";
+import { createEffect, createSignal } from "solid-js";
 
 const [themeStore, updateThemeStore] = createStore<ThemeStore>(
   ThemeStoreDefaults()
 );
+const [previewAppTheme, setPreviewAppTheme] =
+  createSignal<CustomAppTheme | null>(null);
 
 window.electronThemeStore.getStore().then((store) => {
-  updateThemeStore(store);
+  updateThemeStore({
+    themes: store.themes ?? ThemeStoreDefaults().themes,
+    appThemes: store.appThemes ?? [],
+  });
 });
 
 createEffect(() => {
   const themes = unwrap(themeStore.themes);
   window.electronThemeStore.setThemes(themes);
+});
+
+createEffect(() => {
+  const appThemes = unwrap(themeStore.appThemes ?? []);
+  window.electronThemeStore.setAppThemes(appThemes);
 });
 
 export function addTheme(theme: Theme) {
@@ -42,4 +57,20 @@ export function removeTheme(theme: Theme) {
   );
 }
 
-export { themeStore };
+export function upsertAppTheme(appTheme: CustomAppTheme) {
+  updateThemeStore("appThemes", (appThemes = []) => {
+    const existing = appThemes.find((t) => t.id === appTheme.id);
+    if (existing) {
+      return appThemes.map((t) => (t.id === appTheme.id ? appTheme : t));
+    }
+    return [...appThemes, appTheme];
+  });
+}
+
+export function removeAppTheme(appTheme: CustomAppTheme) {
+  updateThemeStore("appThemes", (appThemes = []) =>
+    appThemes.filter((t) => t.id !== appTheme.id)
+  );
+}
+
+export { themeStore, previewAppTheme, setPreviewAppTheme };

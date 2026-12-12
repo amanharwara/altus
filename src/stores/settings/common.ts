@@ -5,8 +5,17 @@ import {
   KeybindingsSchema,
   getDefaultKeybindings,
 } from "./keybindings";
+import {
+  DEFAULT_APP_THEME,
+  DEFAULT_SYSTEM_DARK_APP_THEME,
+  DEFAULT_SYSTEM_LIGHT_APP_THEME,
+} from "../themes/common";
 
 const SettingsSchema = z.object({
+  appTheme: z.object({ value: z.string() }),
+  systemLightAppTheme: z.object({ value: z.string() }),
+  systemDarkAppTheme: z.object({ value: z.string() }),
+  translucentUI: z.object({ value: z.boolean() }),
   tabBar: z.object({ value: z.boolean() }),
   tabButtons: z.object({ value: z.boolean() }),
   tabBarPosition: z.object({ value: z.enum(["top", "bottom"]) }),
@@ -36,6 +45,10 @@ export type SettingValue = {
 };
 
 export const DefaultSettingValues = {
+  appTheme: DEFAULT_APP_THEME,
+  systemLightAppTheme: DEFAULT_SYSTEM_LIGHT_APP_THEME,
+  systemDarkAppTheme: DEFAULT_SYSTEM_DARK_APP_THEME,
+  translucentUI: true,
   tabBar: true,
   tabButtons: true,
   tabBarPosition: "top",
@@ -59,6 +72,10 @@ export const DefaultSettingValues = {
 } as const satisfies { [Key in SettingKey]: Settings[Key]["value"] };
 
 export const getDefaultSettings = (): Settings => ({
+  appTheme: { value: DefaultSettingValues.appTheme },
+  systemLightAppTheme: { value: DefaultSettingValues.systemLightAppTheme },
+  systemDarkAppTheme: { value: DefaultSettingValues.systemDarkAppTheme },
+  translucentUI: { value: DefaultSettingValues.translucentUI },
   tabBar: { value: DefaultSettingValues.tabBar },
   tabButtons: { value: DefaultSettingValues.tabButtons },
   tabBarPosition: { value: DefaultSettingValues.tabBarPosition },

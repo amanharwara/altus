@@ -93,10 +93,10 @@ const ScriptEditorDialog: Component<{
   return (
     <Dialog.Root open onOpenChange={props.setIsOpen}>
       <Dialog.Portal>
-        <Dialog.Overlay class="fixed inset-0 z-50 bg-black/30" />
+        <Dialog.Overlay class="fixed inset-0 z-50 bg-black/40" />
         <div class="fixed inset-0 z-50 flex items-center justify-center">
           <Dialog.Content
-            class="flex flex-col z-50 bg-zinc-800 text-white border rounded border-zinc-600 w-[min(calc(100vw_-_1rem),32rem)] px-3.5 pt-3 pb-2 max-h-[80vh] overflow-hidden"
+            class="flex flex-col z-50 surface-translucent text-altus-fg border rounded border-altus-500 shadow-xl w-[min(calc(100vw_-_1rem),32rem)] px-3.5 pt-3 pb-2 max-h-[80vh] overflow-hidden"
             onPointerDownOutside={(event) => {
               if (
                 (event.target as HTMLElement).closest(
@@ -111,7 +111,7 @@ const ScriptEditorDialog: Component<{
               <Dialog.Title class="font-semibold">
                 {props.script ? t("editScript") : t("addScript")}
               </Dialog.Title>
-              <Dialog.CloseButton class="p-1 bg-zinc-700/50 hover:bg-zinc-600 rounded outline-hidden border border-transparent focus:border-zinc-300">
+              <Dialog.CloseButton class="p-1 bg-altus-700/70 hover:bg-altus-600 rounded outline-hidden border border-transparent focus:border-brand-400">
                 <CloseIcon class="w-4 h-4" />
               </Dialog.CloseButton>
             </div>
@@ -140,7 +140,7 @@ const ScriptEditorDialog: Component<{
                       t(RUN_AT_LABEL_KEYS[item.rawValue])
                     }
                   />
-                  <p class="text-zinc-400 text-xs leading-snug mt-1.5 min-h-[2.25rem]">
+                  <p class="text-altus-400 text-xs leading-snug mt-1.5 min-h-[2.25rem]">
                     {t(RUN_AT_DESCRIPTION_KEYS[runAt()])}
                   </p>
                 </div>
@@ -154,7 +154,7 @@ const ScriptEditorDialog: Component<{
                       <div class="text-[0.95rem] leading-none">
                         {t("scriptEnabledByDefault")}
                       </div>
-                      <div class="text-zinc-400 text-xs leading-snug max-w-[38ch]">
+                      <div class="text-altus-400 text-xs leading-snug max-w-[38ch]">
                         {t("scriptEnabledByDefaultDescription")}
                       </div>
                     </div>
@@ -170,7 +170,7 @@ const ScriptEditorDialog: Component<{
                       <div class="text-[0.95rem] leading-none">
                         {t("allowManualRun")}
                       </div>
-                      <div class="text-zinc-400 text-xs leading-snug max-w-[38ch]">
+                      <div class="text-altus-400 text-xs leading-snug max-w-[38ch]">
                         {t("allowManualRunDescription")}
                       </div>
                     </div>
@@ -185,7 +185,7 @@ const ScriptEditorDialog: Component<{
                     {t("scriptCode")}
                   </TextField.Label>
                   <TextField.TextArea
-                    class="text-sm py-2 px-2.5 bg-zinc-700/50 border rounded font-mono border-zinc-600 outline-hidden focus:border-zinc-300 w-full min-h-[11rem]"
+                    class="text-sm py-2 px-2.5 bg-altus-700/70 border rounded font-mono border-altus-500 outline-hidden focus:border-brand-400 w-full min-h-[11rem]"
                     spellcheck={false}
                     placeholder='// Runs inside WhatsApp Web&#10;console.log("Hello from Altus");'
                   />
@@ -193,7 +193,7 @@ const ScriptEditorDialog: Component<{
               </div>
               <button
                 onClick={saveScript}
-                class="flex items-center gap-2 justify-center px-3 py-1.5 my-2 text-sm border border-zinc-700 bg-zinc-700/50 enabled:hover:bg-zinc-600/50 disabled:cursor-not-allowed disabled:opacity-80 rounded focus:bg-zinc-600/50 focus:border-zinc-300 outline-hidden shrink-0"
+                class="flex items-center gap-2 justify-center px-3 py-1.5 my-2 text-sm text-white border border-brand-500 bg-brand-600 enabled:hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-60 rounded focus:bg-brand-500 focus:border-brand-300 outline-hidden shrink-0"
                 disabled={!name().trim()}
               >
                 {props.script ? t("saveScript") : t("addScript")}
@@ -241,10 +241,10 @@ const ScriptsManagerDialog: Component<{
     <>
       <Dialog.Root open={props.isOpen()} onOpenChange={props.setIsOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay class="fixed inset-0 z-50 bg-black/30" />
+          <Dialog.Overlay class="fixed inset-0 z-50 bg-black/40" />
           <div class="fixed inset-0 z-50 flex items-center justify-center">
             <Dialog.Content
-              class="flex flex-col z-50 bg-zinc-800 text-white border rounded border-zinc-600 w-[min(calc(100vw_-_1rem),32rem)] px-3.5 pt-3 pb-2 max-h-[75vh] overflow-hidden"
+              class="flex flex-col z-50 surface-translucent text-altus-fg border rounded border-altus-500 shadow-xl w-[min(calc(100vw_-_1rem),32rem)] px-3.5 pt-3 pb-2 max-h-[75vh] overflow-hidden"
               onPointerDownOutside={(event) => {
                 if (
                   (event.target as HTMLElement).closest(
@@ -259,16 +259,16 @@ const ScriptsManagerDialog: Component<{
                 <Dialog.Title class="font-semibold">
                   {t("Scripts Manager")}
                 </Dialog.Title>
-                <Dialog.CloseButton class="p-1 bg-zinc-700/50 hover:bg-zinc-600 rounded outline-hidden border border-transparent focus:border-zinc-300">
+                <Dialog.CloseButton class="p-1 bg-altus-700/70 hover:bg-altus-600 rounded outline-hidden border border-transparent focus:border-brand-400">
                   <CloseIcon class="w-4 h-4" />
                 </Dialog.CloseButton>
               </div>
               <Dialog.Description class="flex flex-col min-h-0 grow overflow-hidden">
-                <div class="overflow-y-auto min-h-0 grow divide-y divide-zinc-700/50">
+                <div class="overflow-y-auto min-h-0 grow divide-y divide-altus-600/70">
                   <Show
                     when={scriptStore.scripts.length > 0}
                     fallback={
-                      <p class="py-4 text-sm text-zinc-400">
+                      <p class="py-4 text-sm text-altus-400">
                         {t("noScriptsYet")}
                       </p>
                     }
@@ -286,10 +286,10 @@ const ScriptsManagerDialog: Component<{
                               <div class="text-sm font-medium truncate">
                                 {script.name}
                               </div>
-                              <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-zinc-400">
+                              <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-altus-400">
                                 <span>{t(RUN_AT_LABEL_KEYS[script.runAt])}</span>
                                 <Show when={script.allowManualRun}>
-                                  <span class="px-1.5 py-0.5 rounded bg-zinc-700/70 text-zinc-200">
+                                  <span class="px-1.5 py-0.5 rounded bg-brand-600/30 text-brand-200">
                                     {t("manualRunBadge")}
                                   </span>
                                 </Show>
@@ -320,7 +320,7 @@ const ScriptsManagerDialog: Component<{
                             </StyledSwitch>
                             <Show when={script.allowManualRun}>
                               <button
-                                class="flex items-center justify-center w-6 h-6 border border-zinc-700 bg-zinc-700/50 enabled:hover:bg-zinc-600/70 disabled:opacity-40 disabled:cursor-not-allowed rounded focus:bg-zinc-600/70 focus:border-zinc-300 outline-hidden shrink-0"
+                                class="flex items-center justify-center w-6 h-6 border border-altus-600 bg-altus-700/70 enabled:hover:bg-altus-600 disabled:opacity-40 disabled:cursor-not-allowed rounded focus:bg-altus-600 focus:border-brand-400 outline-hidden shrink-0"
                                 disabled={!canRunNow()}
                                 title={
                                   canRunNow()
@@ -341,7 +341,7 @@ const ScriptsManagerDialog: Component<{
                               </button>
                             </Show>
                             <button
-                              class="flex items-center justify-center w-6 h-6 border border-zinc-700 bg-zinc-700/50 hover:bg-zinc-800/50 rounded focus:bg-zinc-800/50 focus:border-zinc-300 outline-hidden shrink-0"
+                              class="flex items-center justify-center w-6 h-6 border border-altus-600 bg-altus-700/70 hover:bg-altus-600 rounded focus:bg-altus-600 focus:border-brand-400 outline-hidden shrink-0"
                               onClick={() => {
                                 setEditingScript(script);
                                 setIsEditorOpen(true);
@@ -353,7 +353,7 @@ const ScriptsManagerDialog: Component<{
                               <EditIcon class="w-3 h-3" />
                             </button>
                             <button
-                              class="flex items-center justify-center w-6 h-6 border border-zinc-700 bg-zinc-700/50 hover:bg-zinc-800/50 rounded focus:bg-zinc-800/50 focus:border-zinc-300 outline-hidden shrink-0"
+                              class="flex items-center justify-center w-6 h-6 border border-altus-600 bg-altus-700/70 hover:bg-altus-600 rounded focus:bg-altus-600 focus:border-brand-400 outline-hidden shrink-0"
                               onClick={() => {
                                 if (confirm(t("deleteScriptConfirm"))) {
                                   removeScript(script);
@@ -373,7 +373,7 @@ const ScriptsManagerDialog: Component<{
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
                   <button
-                    class="px-3 py-1.5 my-2 text-sm border border-zinc-700 bg-zinc-700/50 hover:bg-zinc-800/50 rounded focus:bg-zinc-800/50 focus:border-zinc-300 outline-hidden"
+                    class="px-3 py-1.5 my-2 text-sm text-white border border-brand-500 bg-brand-600 hover:bg-brand-500 rounded focus:bg-brand-500 focus:border-brand-300 outline-hidden"
                     onClick={() => {
                       setEditingScript(undefined);
                       setIsEditorOpen(true);
