@@ -27,7 +27,7 @@ export const getDefaultTab = (): Tab => ({
   name: "New Tab",
   messageCount: 0,
   config: {
-    theme: "dark",
+    theme: "altus",
     notifications: true,
     media: true,
     sound: true,
