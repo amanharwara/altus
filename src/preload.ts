@@ -5,7 +5,10 @@ import {
   type IpcRendererEvent,
 } from "electron";
 import { ElectronTabStoreIpcApi } from "./stores/tabs/common";
-import { ElectronThemeStoreIpcApi } from "./stores/themes/common";
+import {
+  type AppThemeId,
+  ElectronThemeStoreIpcApi,
+} from "./stores/themes/common";
 import { ElectronScriptStoreIpcApi } from "./stores/scripts/common";
 import { ElectronSettingsStoreIpcApi } from "./stores/settings/common";
 import type { ElectronIPCHandlers } from "./ipcHandlersType";
@@ -24,6 +27,8 @@ const electronThemeStoreIpcApi: ElectronThemeStoreIpcApi = {
   getStore: async () => await ipcRenderer.invoke("theme-store-get"),
   setThemes: async (themes) =>
     ipcRenderer.invoke("theme-store-set", "themes", themes),
+  setAppThemes: async (appThemes) =>
+    ipcRenderer.invoke("theme-store-set", "appThemes", appThemes),
 };
 
 const electronScriptStoreIpcApi: ElectronScriptStoreIpcApi = {
@@ -126,6 +131,18 @@ const ipcHandlers: ElectronIPCHandlers = {
   onOpenThemeManager: (callback) => {
     ipcRenderer.on("open-theme-manager", callback);
     return () => ipcRenderer.off("open-theme-manager", callback);
+  },
+  onAppThemeChanged: (callback) => {
+    const handler = (_: IpcRendererEvent, appTheme: AppThemeId) =>
+      callback(appTheme);
+    ipcRenderer.on("app-theme-changed", handler);
+    return () => ipcRenderer.off("app-theme-changed", handler);
+  },
+  onTranslucentUIChanged: (callback) => {
+    const handler = (_: IpcRendererEvent, enabled: boolean) =>
+      callback(enabled);
+    ipcRenderer.on("translucent-ui-changed", handler);
+    return () => ipcRenderer.off("translucent-ui-changed", handler);
   },
   onOpenScriptsManager: (callback) => {
     ipcRenderer.on("open-scripts-manager", callback);

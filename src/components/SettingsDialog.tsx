@@ -1,11 +1,20 @@
 import { Dialog, Tabs, TextField } from "@kobalte/core";
-import { Accessor, Component, Setter, createSignal, useContext } from "solid-js";
+import {
+  Accessor,
+  Component,
+  Setter,
+  createMemo,
+  createSignal,
+  useContext,
+} from "solid-js";
 import CloseIcon from "../icons/CloseIcon";
 import { getSettingValue, setSettingValue } from "../stores/settings/solid";
 import { StyledSwitch } from "./StyledSwitch";
 import StyledSelect from "./StyledSelect";
 import { I18NContext } from "../i18n/solid";
 import KeyboardShortcutsSettings from "./KeyboardShortcutsSettings";
+import { APP_THEMES, type AppThemeId } from "../stores/themes/common";
+import { themeStore } from "../stores/themes/solid";
 
 const SettingsDialog: Component<{
   isOpen: Accessor<boolean>;
@@ -16,6 +25,16 @@ const SettingsDialog: Component<{
     "general"
   );
   const [isRecordingShortcut, setIsRecordingShortcut] = createSignal(false);
+  const appThemeOptions = createMemo(() => [
+    ...APP_THEMES.map((theme) => ({
+      id: theme.id as AppThemeId,
+      label: t(theme.nameKey),
+    })),
+    ...(themeStore.appThemes ?? []).map((theme) => ({
+      id: theme.id as AppThemeId,
+      label: theme.name,
+    })),
+  ]);
 
   return (
     <Dialog.Root
@@ -29,10 +48,10 @@ const SettingsDialog: Component<{
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay class="fixed inset-0 z-50 bg-black/30" />
+        <Dialog.Overlay class="fixed inset-0 z-50 bg-black/40" />
         <div class="fixed inset-0 z-50 flex items-center justify-center">
           <Dialog.Content
-            class="flex flex-col z-50 bg-zinc-800 text-white border rounded border-zinc-600 min-w-[34rem] px-3.5 pt-3 pb-2 max-w-[min(calc(100vw_-_1rem),38rem)] max-h-[75vh] overflow-hidden"
+            class="flex flex-col z-50 surface-translucent text-altus-fg border rounded border-altus-500 shadow-xl min-w-[34rem] px-3.5 pt-3 pb-2 max-w-[min(calc(100vw_-_1rem),38rem)] max-h-[75vh] overflow-hidden"
             onEscapeKeyDown={(event) => {
               if (isRecordingShortcut()) {
                 event.preventDefault();
@@ -50,7 +69,7 @@ const SettingsDialog: Component<{
           >
             <div class="flex items-center justify-between mb-2">
               <Dialog.Title class="font-semibold">{t("Settings")}</Dialog.Title>
-              <Dialog.CloseButton class="p-1 bg-zinc-700/50 hover:bg-zinc-600 rounded outline-hidden border border-transparent focus:border-zinc-300">
+              <Dialog.CloseButton class="p-1 bg-altus-700/70 hover:bg-altus-600 rounded outline-hidden border border-transparent focus:border-brand-400">
                 <CloseIcon class="w-4 h-4" />
               </Dialog.CloseButton>
             </div>
@@ -63,16 +82,16 @@ const SettingsDialog: Component<{
                 }}
                 class="flex flex-col min-h-0 grow overflow-hidden"
               >
-                <Tabs.List class="flex gap-1 border-b border-zinc-700 pb-2 mb-2 shrink-0">
+                <Tabs.List class="flex gap-1 border-b border-altus-600 pb-2 mb-2 shrink-0">
                   <Tabs.Trigger
                     value="general"
-                    class="px-3 py-1.5 text-sm rounded outline-hidden text-zinc-300 hover:bg-zinc-700/50 hover:text-white ui-selected:bg-zinc-700 ui-selected:text-white ui-selected:font-medium focus-visible:ring-1 focus-visible:ring-zinc-300"
+                    class="px-3 py-1.5 text-sm rounded outline-hidden text-altus-300 hover:bg-altus-700/70 hover:text-altus-fg ui-selected:bg-brand-600 ui-selected:text-white ui-selected:font-medium focus-visible:ring-1 focus-visible:ring-brand-400"
                   >
                     {t("generalSettings")}
                   </Tabs.Trigger>
                   <Tabs.Trigger
                     value="keybindings"
-                    class="px-3 py-1.5 text-sm rounded outline-hidden text-zinc-300 hover:bg-zinc-700/50 hover:text-white ui-selected:bg-zinc-700 ui-selected:text-white ui-selected:font-medium focus-visible:ring-1 focus-visible:ring-zinc-300"
+                    class="px-3 py-1.5 text-sm rounded outline-hidden text-altus-300 hover:bg-altus-700/70 hover:text-altus-fg ui-selected:bg-brand-600 ui-selected:text-white ui-selected:font-medium focus-visible:ring-1 focus-visible:ring-brand-400"
                   >
                     {t("keyboardShortcuts")}
                   </Tabs.Trigger>
@@ -82,6 +101,51 @@ const SettingsDialog: Component<{
                   class="overflow-y-auto min-h-0 grow pr-1"
                 >
               <div class="py-2.5">
+                <StyledSelect
+                  rootClass="items-start justify-between"
+                  triggerClass="min-w-[15ch]"
+                  multiple={false}
+                  label={
+                    <div class="flex flex-col gap-1.5">
+                      <div class="font-semibold">{t("appTheme")}</div>
+                      <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
+                        {t("appThemeDescription")}
+                      </div>
+                    </div>
+                  }
+                  options={appThemeOptions()}
+                  optionValue="id"
+                  optionTextValue="label"
+                  value={
+                    appThemeOptions().find(
+                      (theme) => theme.id === getSettingValue("appTheme")
+                    ) ?? appThemeOptions()[0]
+                  }
+                  onChange={(theme) => {
+                    if (!theme) return;
+                    setSettingValue("appTheme", theme.id);
+                  }}
+                  valueRender={(state) => state.selectedOption().label}
+                  itemLabelRender={(item) => item.rawValue.label}
+                />
+              </div>
+              <div class="py-2.5">
+                <StyledSwitch
+                  checked={getSettingValue("translucentUI")}
+                  onChange={(checked) =>
+                    setSettingValue("translucentUI", checked)
+                  }
+                  class="items-start"
+                >
+                  <div class="flex flex-col gap-1.5">
+                    <div class="font-semibold">{t("translucentUI")}</div>
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
+                      {t("translucentUIDescription")}
+                    </div>
+                  </div>
+                </StyledSwitch>
+              </div>
+              <div class="py-2.5">
                 <StyledSwitch
                   checked={getSettingValue("trayIcon")}
                   onChange={(checked) => setSettingValue("trayIcon", checked)}
@@ -89,7 +153,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("trayIcon")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("trayIconDescription")}
                     </div>
                   </div>
@@ -103,7 +167,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("registerProtocol")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("registerProtocolDescription")}
                     </div>
                   </div>
@@ -117,7 +181,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("showTabBar")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("showTabBarDescription")}
                     </div>
                   </div>
@@ -131,7 +195,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("showTabButtons")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("showTabButtonsDescription")}
                     </div>
                   </div>
@@ -145,7 +209,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("exitPrompt")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("exitPromptDescription")}
                     </div>
                   </div>
@@ -161,7 +225,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("closeToTray")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("closeToTrayDescription")}
                     </div>
                   </div>
@@ -175,7 +239,7 @@ const SettingsDialog: Component<{
                   label={
                     <div class="flex flex-col gap-1.5">
                       <div class="font-semibold">{t("tabBarPosition")}</div>
-                      <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                      <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                         {t("tabBarPositionDescription")}
                       </div>
                     </div>
@@ -202,7 +266,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("promptWhenClosingTab")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("promptWhenClosingTabDescription")}
                     </div>
                   </div>
@@ -216,7 +280,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("autoLaunch")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("autoLaunchDescription")}
                     </div>
                   </div>
@@ -232,7 +296,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("launchMinimized")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("launchMinimizedDescription")}
                     </div>
                   </div>
@@ -248,7 +312,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("rememberWindowSize")}</div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("rememberWindowSizeDescription")}
                     </div>
                   </div>
@@ -266,7 +330,7 @@ const SettingsDialog: Component<{
                     <div class="font-semibold">
                       {t("rememberWindowPosition")}
                     </div>
-                    <div class="text-zinc-300 max-w-[30ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
                       {t("rememberWindowPositionDescription")}
                     </div>
                   </div>
@@ -285,7 +349,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("customTitlebar")}</div>
-                    <div class="text-zinc-300 max-w-[40ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[40ch] leading-snug text-sm">
                       {t("customTitlebarDescription")}
                     </div>
                   </div>
@@ -302,7 +366,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("autoHideMenuBar")}</div>
-                    <div class="text-zinc-300 max-w-[40ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[40ch] leading-snug text-sm">
                       {t("autoHideMenuBarDescription")}
                     </div>
                   </div>
@@ -318,7 +382,7 @@ const SettingsDialog: Component<{
                 >
                   <div class="flex flex-col gap-1.5">
                     <div class="font-semibold">{t("showSaveDialog")}</div>
-                    <div class="text-zinc-300 max-w-[40ch] leading-snug text-sm">
+                    <div class="text-altus-300 max-w-[40ch] leading-snug text-sm">
                       {t("showSaveDialogDescription")}
                     </div>
                   </div>
@@ -335,13 +399,13 @@ const SettingsDialog: Component<{
                   <TextField.Label class="text-[0.95rem] leading-none">
                     <div class="flex flex-col gap-1.5">
                       <div class="font-semibold">{t("defaultDownloadDir")}</div>
-                      <div class="text-zinc-300 max-w-[40ch] leading-snug text-sm">
+                      <div class="text-altus-300 max-w-[40ch] leading-snug text-sm">
                         {t("defaultDownloadDirDescription")}
                       </div>
                     </div>
                   </TextField.Label>
                   <TextField.Input
-                    class="text-sm py-1.5 px-2.5 bg-zinc-700/50 border rounded border-zinc-600 outline-hidden focus:border-zinc-300 "
+                    class="text-sm py-1.5 px-2.5 bg-altus-700/70 border rounded border-altus-500 outline-hidden focus:border-brand-400"
                     spellcheck={false}
                   />
                 </TextField.Root>

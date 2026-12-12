@@ -18,7 +18,11 @@ import { pathToFileURL } from "node:url";
 import { electronTabStore } from "./stores/tabs/electron";
 import { Tab, TabStore } from "./stores/tabs/common";
 import { electronThemeStore } from "./stores/themes/electron";
-import { ThemeStore } from "./stores/themes/common";
+import {
+  APP_THEMES,
+  ThemeStore,
+  getAppThemeWindowBackground,
+} from "./stores/themes/common";
 import { electronScriptStore } from "./stores/scripts/electron";
 import {
   ScriptStore,
@@ -152,6 +156,27 @@ function quitApp() {
   else app.exit(0);
 }
 
+function getActiveAppThemeWindowBackground(): string {
+  return getAppThemeWindowBackground(
+    getSettingWithDefault("appTheme"),
+    electronThemeStore.get("appThemes") ?? []
+  );
+}
+
+function getActiveMainWindow(): BrowserWindow | undefined {
+  return BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+}
+
+function applyAppThemeSelection(appThemeId: string) {
+  electronSettingsStore.set("appTheme", { value: appThemeId });
+  const window = getActiveMainWindow();
+  if (window) {
+    window.setBackgroundColor(getActiveAppThemeWindowBackground());
+    window.webContents.send("app-theme-changed", appThemeId);
+    refreshApplicationMenu(window);
+  }
+}
+
 function createWindow() {
   const useCustomTitlebar =
     process.platform !== "darwin" && getSettingWithDefault("customTitlebar");
@@ -172,6 +197,7 @@ function createWindow() {
       webviewTag: true,
     },
     title: `Altus ${app.getVersion()}`,
+    backgroundColor: getActiveAppThemeWindowBackground(),
     show: false,
     frame: !useCustomTitlebar,
     titleBarStyle: useCustomTitlebar ? "hidden" : "default",
@@ -595,6 +621,13 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
       if (key === "keybindings") {
         refreshApplicationMenu(mainWindow);
       }
+      if (settings.appTheme?.value !== previous.appTheme?.value) {
+        mainWindow.setBackgroundColor(getActiveAppThemeWindowBackground());
+        refreshApplicationMenu(mainWindow);
+      }
+      if (settings.translucentUI?.value !== previous.translucentUI?.value) {
+        refreshApplicationMenu(mainWindow);
+      }
 
       return settings;
     }
@@ -625,8 +658,15 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
   ipcMain.handle(
     "theme-store-set",
     (_event, key: keyof ThemeStore, value: ThemeStore[keyof ThemeStore] | undefined) => {
-      if (value === undefined) return electronThemeStore.delete(key);
-      return electronThemeStore.set(key, value);
+      const result =
+        value === undefined
+          ? electronThemeStore.delete(key)
+          : electronThemeStore.set(key, value);
+      if (key === "appThemes") {
+        mainWindow.setBackgroundColor(getActiveAppThemeWindowBackground());
+        refreshApplicationMenu(mainWindow);
+      }
+      return result;
     }
   );
 
@@ -1086,6 +1126,45 @@ function getLocalizedMainMenu() {
             if (window) window.webContents.send("open-theme-manager");
           },
           id: "open-theme-manager",
+        },
+        {
+          type: "separator",
+        },
+        {
+          label: electronI18N.t("appTheme"),
+          submenu: [
+            ...APP_THEMES.map((appTheme) => ({
+              id: appTheme.id,
+              label: electronI18N.t(appTheme.nameKey),
+            })),
+            ...(electronThemeStore.get("appThemes") ?? []).map(
+              (customTheme) => ({
+                id: customTheme.id,
+                label: customTheme.name,
+              })
+            ),
+          ].map((entry) => ({
+            label: entry.label,
+            type: "radio" as const,
+            checked: getSettingWithDefault("appTheme") === entry.id,
+            click: () => applyAppThemeSelection(entry.id),
+            id: `app-theme-${entry.id}`,
+          })),
+        },
+        {
+          label: electronI18N.t("translucentUI"),
+          type: "checkbox",
+          checked: getSettingWithDefault("translucentUI"),
+          click: () => {
+            const next = !getSettingWithDefault("translucentUI");
+            electronSettingsStore.set("translucentUI", { value: next });
+            const window = getActiveMainWindow();
+            if (window) {
+              window.webContents.send("translucent-ui-changed", next);
+              refreshApplicationMenu(window);
+            }
+          },
+          id: "toggle-translucent-ui",
         },
       ],
     },

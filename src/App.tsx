@@ -15,12 +15,21 @@ import WebView from "./components/WebView";
 import TabsList from "./components/TabsList";
 import SettingsDialog from "./components/SettingsDialog";
 import { twJoin } from "tailwind-merge";
-import { getSettingValue } from "./stores/settings/solid";
+import {
+  getSettingValue,
+  syncSettingFromMain,
+} from "./stores/settings/solid";
 import CustomTitlebar from "./components/CustomTitlebar";
 import { I18NProvider } from "./i18n/solid";
 import ThemeManagerDialog from "./components/ThemeManagerDialog";
 import ScriptsManagerDialog from "./components/ScriptsManagerDialog";
 import { runScriptInTab, scriptStore } from "./stores/scripts/solid";
+import { themeStore } from "./stores/themes/solid";
+import {
+  DEFAULT_APP_THEME,
+  buildCustomAppThemeCSS,
+  isBuiltInAppTheme,
+} from "./stores/themes/common";
 
 const App: Component = () => {
   const [isSettingsOpen, setIsSettingsOpen] = createSignal(false);
@@ -45,6 +54,16 @@ const App: Component = () => {
     })
   );
   handlers.add(
+    window.electronIPCHandlers.onAppThemeChanged((appTheme) => {
+      syncSettingFromMain("appTheme", appTheme);
+    })
+  );
+  handlers.add(
+    window.electronIPCHandlers.onTranslucentUIChanged((enabled) => {
+      syncSettingFromMain("translucentUI", enabled);
+    })
+  );
+  handlers.add(
     window.electronIPCHandlers.onOpenScriptsManager(() => {
       setIsScriptsManagerOpen(true);
     })
@@ -66,6 +85,43 @@ const App: Component = () => {
       if (activeWebview) activeWebview.src = url;
     })
   );
+
+  createEffect(() => {
+    const activeAppThemeId = getSettingValue("appTheme");
+    const customAppTheme = (themeStore.appThemes ?? []).find(
+      (theme) => theme.id === activeAppThemeId
+    );
+    const styleId = "altus-app-theme-style";
+    const existingStyle = document.getElementById(styleId);
+
+    if (customAppTheme) {
+      document.documentElement.dataset.appTheme = "custom";
+      const css = buildCustomAppThemeCSS(customAppTheme);
+      if (existingStyle) {
+        existingStyle.textContent = css;
+      } else {
+        const styleEl = document.createElement("style");
+        styleEl.id = styleId;
+        styleEl.textContent = css;
+        document.head.appendChild(styleEl);
+      }
+    } else {
+      document.documentElement.dataset.appTheme = isBuiltInAppTheme(
+        activeAppThemeId
+      )
+        ? activeAppThemeId
+        : DEFAULT_APP_THEME;
+      existingStyle?.remove();
+    }
+  });
+
+  createEffect(() => {
+    document.documentElement.dataset.translucentUi = getSettingValue(
+      "translucentUI"
+    )
+      ? "true"
+      : "false";
+  });
 
   let whatsappLinksReady = false;
   createEffect(() => {
@@ -96,7 +152,7 @@ const App: Component = () => {
                 role="tabpanel"
                 id={`tabpanel-${tab.id}`}
                 class={twJoin(
-                  "min-h-0 grow text-white",
+                  "min-h-0 grow text-altus-fg",
                   tabStore.selectedTabId !== tab.id && "hidden"
                 )}
               >

@@ -159,12 +159,12 @@ const KeyboardShortcutsSettings: Component<{
   return (
     <div class="flex flex-col gap-3 py-1">
       <div class="flex items-start justify-between gap-3">
-        <p class="text-sm text-zinc-300 leading-snug">
+        <p class="text-sm text-altus-300 leading-snug">
           {t("keyboardShortcutsDescription")}
         </p>
         <button
           type="button"
-          class="shrink-0 px-2.5 py-1 text-xs border border-zinc-600 bg-zinc-700/50 enabled:hover:bg-zinc-600/70 disabled:opacity-50 disabled:cursor-not-allowed rounded outline-hidden focus:border-zinc-300"
+          class="shrink-0 px-2.5 py-1 text-xs border border-altus-500 bg-altus-700/70 enabled:hover:bg-altus-600 disabled:opacity-50 disabled:cursor-not-allowed rounded outline-hidden focus:border-brand-400"
           disabled={isAllDefault()}
           onClick={resetAllBindings}
         >
@@ -191,10 +191,10 @@ const KeyboardShortcutsSettings: Component<{
             );
             return (
               <div class="flex flex-col gap-1.5">
-                <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-altus-400">
                   {t(category.labelKey)}
                 </h3>
-                <div class="divide-y divide-zinc-700/60 border border-zinc-700/70 rounded">
+                <div class="divide-y divide-altus-600/70 border border-altus-600/80 rounded">
                   <For each={items}>
                     {(def) => {
                       const label = () => t(def.labelKey).replace(/&/g, "");
@@ -213,7 +213,7 @@ const KeyboardShortcutsSettings: Component<{
 
                       return (
                         <div class="flex items-center justify-between gap-2 px-3 py-2">
-                          <span class="text-sm text-zinc-100">{label()}</span>
+                          <span class="text-sm text-altus-100">{label()}</span>
                           <div class="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
@@ -221,11 +221,11 @@ const KeyboardShortcutsSettings: Component<{
                               aria-pressed={isRecording()}
                               class="min-w-[9.5rem] px-2.5 py-1 text-xs font-mono text-center rounded border outline-hidden transition-colors"
                               classList={{
-                                "border-blue-400 bg-blue-500/20 text-blue-200":
+                                "border-brand-400 bg-brand-600/25 text-brand-200":
                                   isRecording(),
-                                "border-zinc-600 bg-zinc-700/50 hover:bg-zinc-600/60 text-zinc-100 focus:border-zinc-300":
+                                "border-altus-500 bg-altus-700/70 hover:bg-altus-600 text-altus-100 focus:border-brand-400":
                                   !isRecording() && !!currentAccelerator(),
-                                "border-zinc-700 bg-zinc-800 hover:bg-zinc-700/60 text-zinc-400 italic focus:border-zinc-300":
+                                "border-altus-600 bg-altus-900/60 hover:bg-altus-700/60 text-altus-400 italic focus:border-brand-400":
                                   !isRecording() && !currentAccelerator(),
                               }}
                               onClick={() => {
@@ -243,7 +243,7 @@ const KeyboardShortcutsSettings: Component<{
                               type="button"
                               aria-label={`${t("clearShortcut")} ${label()}`}
                               title={t("clearShortcut")}
-                              class="px-2 py-1 text-xs border border-zinc-700 bg-zinc-700/40 enabled:hover:bg-zinc-600/60 disabled:opacity-40 disabled:cursor-not-allowed rounded outline-hidden focus:border-zinc-300"
+                              class="px-2 py-1 text-xs border border-altus-600 bg-altus-700/50 enabled:hover:bg-altus-600 disabled:opacity-40 disabled:cursor-not-allowed rounded outline-hidden focus:border-brand-400"
                               disabled={!currentAccelerator()}
                               onClick={() => clearBinding(def.id)}
                             >
@@ -253,7 +253,7 @@ const KeyboardShortcutsSettings: Component<{
                               type="button"
                               aria-label={`${t("resetShortcut")} ${label()}`}
                               title={t("resetShortcut")}
-                              class="px-2 py-1 text-xs border border-zinc-700 bg-zinc-700/40 enabled:hover:bg-zinc-600/60 disabled:opacity-40 disabled:cursor-not-allowed rounded outline-hidden focus:border-zinc-300"
+                              class="px-2 py-1 text-xs border border-altus-600 bg-altus-700/50 enabled:hover:bg-altus-600 disabled:opacity-40 disabled:cursor-not-allowed rounded outline-hidden focus:border-brand-400"
                               disabled={isDefault()}
                               onClick={() => resetBinding(def.id)}
                             >
