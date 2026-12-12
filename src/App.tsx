@@ -24,7 +24,7 @@ import { I18NProvider } from "./i18n/solid";
 import ThemeManagerDialog from "./components/ThemeManagerDialog";
 import ScriptsManagerDialog from "./components/ScriptsManagerDialog";
 import { runScriptInTab, scriptStore } from "./stores/scripts/solid";
-import { themeStore } from "./stores/themes/solid";
+import { previewAppTheme, themeStore } from "./stores/themes/solid";
 import {
   DEFAULT_APP_THEME,
   buildCustomAppThemeCSS,
@@ -87,10 +87,13 @@ const App: Component = () => {
   );
 
   createEffect(() => {
+    const preview = previewAppTheme();
     const activeAppThemeId = getSettingValue("appTheme");
-    const customAppTheme = (themeStore.appThemes ?? []).find(
-      (theme) => theme.id === activeAppThemeId
-    );
+    const customAppTheme =
+      preview ??
+      (themeStore.appThemes ?? []).find(
+        (theme) => theme.id === activeAppThemeId
+      );
     const styleId = "altus-app-theme-style";
     const existingStyle = document.getElementById(styleId);
 

@@ -5,11 +5,13 @@ import {
   type Theme,
   type CustomAppTheme,
 } from "./common";
-import { createEffect } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 
 const [themeStore, updateThemeStore] = createStore<ThemeStore>(
   ThemeStoreDefaults()
 );
+const [previewAppTheme, setPreviewAppTheme] =
+  createSignal<CustomAppTheme | null>(null);
 
 window.electronThemeStore.getStore().then((store) => {
   updateThemeStore({
@@ -71,4 +73,4 @@ export function removeAppTheme(appTheme: CustomAppTheme) {
   );
 }
 
-export { themeStore };
+export { themeStore, previewAppTheme, setPreviewAppTheme };

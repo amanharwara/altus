@@ -186,5 +186,6 @@
   "customAppThemeColors": "Custom color palette",
   "customAppThemeCSS": "Custom CSS",
   "builtInTheme": "Built-in",
-  "livePreview": "Preview"
+  "livePreview": "Preview",
+  "livePreviewToggle": "Live preview"
 }

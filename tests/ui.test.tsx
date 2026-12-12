@@ -155,6 +155,44 @@ it("creates, applies, and deletes a custom app theme from Theme Manager", async 
   expect(document.getElementById("altus-app-theme-style")).toBeNull();
 });
 
+it("applies live preview in the app theme editor and restores the active theme when toggled off or closed", async () => {
+  const { default: App } = await import("../src/App");
+  render(() => <App />);
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+
+  bridge.emit("onOpenThemeManager");
+  await screen.findByRole("dialog", { name: "Theme Manager" });
+  await userEvent.click(screen.getByRole("tab", { name: "appThemes" }));
+  await userEvent.click(screen.getByRole("button", { name: "addAppTheme" }));
+
+  await screen.findByRole("dialog", { name: "addAppTheme" });
+  const livePreviewSwitch = screen.getByRole("switch", { name: /livePreviewToggle/ });
+  expect(livePreviewSwitch).not.toBeChecked();
+  expect(document.documentElement.dataset.appTheme).toBe("altus");
+
+  await userEvent.click(livePreviewSwitch);
+  expect(livePreviewSwitch).toBeChecked();
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("custom"));
+  expect(document.getElementById("altus-app-theme-style")?.textContent).toContain("--color-altus-900: #0c0b1d;");
+
+  const bgInput = screen.getByRole("textbox", { name: "bgColor" });
+  fireEvent.input(bgInput, { target: { value: "#112233" } });
+  await waitFor(() =>
+    expect(document.getElementById("altus-app-theme-style")?.textContent).toContain("--color-altus-900: #112233;")
+  );
+
+  await userEvent.click(livePreviewSwitch);
+  expect(livePreviewSwitch).not.toBeChecked();
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+  expect(document.getElementById("altus-app-theme-style")).toBeNull();
+
+  await userEvent.click(livePreviewSwitch);
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("custom"));
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+  expect(document.getElementById("altus-app-theme-style")).toBeNull();
+});
+
 it("uses readable foreground colors for custom-colored tabs while keeping default tabs theme-aware", async () => {
   const { getDefaultSettings } = await import("../src/stores/settings/common");
   const { getDefaultTab } = await import("../src/stores/tabs/common");

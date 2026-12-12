@@ -11,6 +11,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  onCleanup,
   useContext,
 } from "solid-js";
 import { I18NContext } from "../i18n/solid";
@@ -19,6 +20,7 @@ import CheckIcon from "../icons/CheckIcon";
 import {
   removeAppTheme,
   removeTheme,
+  setPreviewAppTheme,
   themeStore,
   upsertAppTheme,
   upsertTheme,
@@ -191,86 +193,6 @@ const AppThemeThumbnail: Component<{ colors?: ThemeColors }> = (props) => {
   );
 };
 
-const AppThemePreview: Component<{ colors: ThemeColors; name: string }> = (
-  props
-) => {
-  const { t } = useContext(I18NContext);
-  const palette = createMemo(() => deriveAppThemeVariables(props.colors));
-
-  return (
-    <div
-      aria-hidden="true"
-      class="rounded-lg border overflow-hidden"
-      style={{
-        "background-color": palette()["--color-altus-950"],
-        "border-color": palette()["--color-altus-500"],
-      }}
-    >
-      <div
-        class="flex items-center justify-between px-2.5 py-1.5 border-b text-[11px]"
-        style={{
-          "background-color": palette()["--color-altus-900"],
-          "border-color": palette()["--color-altus-600"],
-          color: palette()["--color-altus-fg"],
-        }}
-      >
-        <div class="flex items-center gap-2">
-          <span class="font-semibold">Altus</span>
-          <span
-            class="px-1.5 py-0.5 rounded-xs text-[10px]"
-            style={{
-              "background-color": palette()["--color-altus-700"],
-              "box-shadow": `inset 0 -2px 0 0 ${palette()["--color-brand-600"]}`,
-            }}
-          >
-            Personal
-          </span>
-        </div>
-        <div class="flex items-center gap-1">
-          <span
-            class="w-2 h-2 rounded-full"
-            style={{ "background-color": palette()["--color-altus-500"] }}
-          />
-          <span
-            class="w-2 h-2 rounded-full"
-            style={{ "background-color": palette()["--color-brand-600"] }}
-          />
-        </div>
-      </div>
-      <div class="p-2.5 flex items-center justify-between gap-2">
-        <div
-          class="grow rounded-md border px-2.5 py-2 flex items-center justify-between"
-          style={{
-            "background-color": palette()["--color-altus-800"],
-            "border-color": palette()["--color-altus-500"],
-          }}
-        >
-          <div class="flex flex-col gap-0.5">
-            <span
-              class="text-xs font-medium"
-              style={{ color: palette()["--color-altus-fg"] }}
-            >
-              {props.name || "Altus"}
-            </span>
-            <span
-              class="text-[10px]"
-              style={{ color: palette()["--color-altus-300"] }}
-            >
-              {t("customAppThemeColors")}
-            </span>
-          </div>
-          <span
-            class="px-2 py-1 rounded text-[10px] font-medium text-white"
-            style={{ "background-color": palette()["--color-brand-600"] }}
-          >
-            Active
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 const WhatsAppThemePreview: Component<{ colors: ThemeColors }> = (props) => (
   <div
     aria-hidden="true"
@@ -323,6 +245,7 @@ const ColorFieldRow: Component<{
         type="color"
         class="sr-only top-0 left-0"
         value={props.value}
+        onInput={(event) => props.onChange(event.currentTarget.value)}
         onChange={(event) => props.onChange(event.currentTarget.value)}
       />
     </label>
@@ -411,7 +334,8 @@ const ThemeEditorDialog: Component<{
   presets: Record<string, ThemeColors>;
   defaultPreset: string;
   cssPlaceholder?: string;
-  renderPreview: (colors: ThemeColors, name: string) => JSX.Element;
+  renderPreview?: (colors: ThemeColors, name: string) => JSX.Element;
+  onLivePreviewChange?: (theme: EditableThemeData | null) => void;
   onSave: (theme: EditableThemeData) => void;
   setIsOpen: Setter<boolean>;
 }> = (props) => {
@@ -428,6 +352,7 @@ const ThemeEditorDialog: Component<{
     props.initialTheme?.colors ?? undefined
   );
   const [css, setCSS] = createSignal(props.initialTheme?.css ?? "");
+  const [livePreview, setLivePreview] = createSignal(false);
 
   createEffect(() => {
     if (type() === "css") {
@@ -444,6 +369,25 @@ const ThemeEditorDialog: Component<{
     } else {
       setColors({ ...props.presets[props.defaultPreset] });
     }
+  });
+
+  createEffect(() => {
+    const notify = props.onLivePreviewChange;
+    if (!notify) return;
+    if (!livePreview()) {
+      notify(null);
+      return;
+    }
+    notify({
+      id: props.initialTheme?.id ?? "preview",
+      name: name().trim(),
+      colors: type() === "simple" ? colors() : undefined,
+      css: type() === "css" ? css() : undefined,
+    });
+  });
+
+  onCleanup(() => {
+    props.onLivePreviewChange?.(null);
   });
 
   const handleSave = () => {
@@ -537,12 +481,16 @@ const ThemeEditorDialog: Component<{
                     <Show when={colors()}>
                       {(currentColors) => (
                         <>
-                          <div class="flex flex-col gap-1.5">
-                            <span class="text-xs font-medium text-altus-300">
-                              {t("livePreview")}
-                            </span>
-                            {props.renderPreview(currentColors(), name().trim())}
-                          </div>
+                          <Show when={props.renderPreview}>
+                            {(renderPreview) => (
+                              <div class="flex flex-col gap-1.5">
+                                <span class="text-xs font-medium text-altus-300">
+                                  {t("livePreview")}
+                                </span>
+                                {renderPreview()(currentColors(), name().trim())}
+                              </div>
+                            )}
+                          </Show>
                           <div class="space-y-2.5">
                             <ColorFieldRow
                               label={t("bgColor")}
@@ -582,7 +530,18 @@ const ThemeEditorDialog: Component<{
                   </Match>
                 </Switch>
               </div>
-              <div class="border-t border-altus-600/70 mt-3 pt-3 flex items-center justify-end shrink-0">
+              <div class="border-t border-altus-600/70 mt-3 pt-3 flex items-center justify-between gap-3 shrink-0">
+                <Show when={props.onLivePreviewChange} fallback={<div />}>
+                  <StyledSwitch
+                    checked={livePreview()}
+                    onChange={setLivePreview}
+                    class="gap-2.5"
+                  >
+                    <span class="text-sm font-medium">
+                      {t("livePreviewToggle")}
+                    </span>
+                  </StyledSwitch>
+                </Show>
                 <button
                   onClick={handleSave}
                   class="flex items-center gap-2 justify-center px-4 py-1.5 text-sm font-medium text-white border border-brand-500 bg-brand-600 enabled:hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-50 rounded-md focus:bg-brand-500 focus:border-brand-300 outline-hidden transition-colors"
@@ -863,9 +822,7 @@ const ThemeManagerDialog: Component<{
           presets={appThemePresets}
           defaultPreset="altus"
           cssPlaceholder={`:root {\n  --color-altus-900: #0c0b1d;\n  --color-altus-800: #121126;\n  --color-brand-600: #0365db;\n}`}
-          renderPreview={(colors, name) => (
-            <AppThemePreview colors={colors} name={name} />
-          )}
+          onLivePreviewChange={setPreviewAppTheme}
           onSave={(appTheme) => {
             const isNew = !editingAppTheme();
             upsertAppTheme(appTheme);
