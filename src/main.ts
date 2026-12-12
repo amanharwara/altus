@@ -45,22 +45,13 @@ import electronDl from "electron-dl";
 import contextMenu from "electron-context-menu";
 import { isPartitionPermissionGranted } from "./permissions";
 import { isShowcaseModeArgv } from "./utils/cli";
+import { getDefaultWindowState, resetAltus, WindowState } from "./resetApp";
 
 let showcaseMode = import.meta.env.DEV && isShowcaseModeArgv(process.argv);
 
-const windowState = new Store<{
-  width: number | null;
-  height: number | null;
-  x: number | null;
-  y: number | null;
-}>({
+const windowState = new Store<WindowState>({
   name: "windowState",
-  defaults: {
-    width: null,
-    height: null,
-    x: null,
-    y: null,
-  },
+  defaults: getDefaultWindowState(),
 });
 
 function getSettingWithDefault<Key extends SettingKey>(
@@ -553,6 +544,45 @@ const sessionPermissions = {
 };
 
 function addIPCHandlers(mainWindow: BrowserWindow) {
+  let isResetting = false;
+  ipcMain.handle("reset-altus", async ({ sender, senderFrame }) => {
+    if (
+      isResetting ||
+      sender !== mainWindow.webContents ||
+      senderFrame !== sender.mainFrame
+    ) {
+      return;
+    }
+    isResetting = true;
+
+    try {
+      const autoLauncher = new AutoLaunch({ name: "Altus" });
+      await resetAltus({
+        tabStore: electronTabStore,
+        settingsStore: electronSettingsStore,
+        themeStore: electronThemeStore,
+        scriptStore: electronScriptStore,
+        windowStateStore: windowState,
+        sessionPermissions,
+        userDataPath: app.getPath("userData"),
+        defaultSession: session.defaultSession,
+        getPartitionSession: (partition) => session.fromPartition(partition),
+        disableAutoLaunch: () => autoLauncher.disable(),
+        destroyTray: () => {
+          if (tray) {
+            tray.destroy();
+            tray = undefined;
+          }
+        },
+        releaseSingleInstanceLock: () => app.releaseSingleInstanceLock(),
+        relaunch: () => app.relaunch(),
+        exit: (code = 0) => app.exit(code),
+      });
+    } finally {
+      isResetting = false;
+    }
+  });
+
   ipcMain.handle("get-whatsapp-preload-path", () => {
     return pathToFileURL(path.join(__dirname, "whatsapp.preload.cjs")).href;
   });

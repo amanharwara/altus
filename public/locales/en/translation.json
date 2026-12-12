@@ -164,5 +164,13 @@
   "scriptDefaultOff": "Default: Off",
   "scriptOverrideDefault": "Default",
   "scriptOverrideEnabled": "Enabled",
-  "scriptOverrideDisabled": "Disabled"
+  "scriptOverrideDisabled": "Disabled",
+  "dangerZone": "Danger Zone",
+  "resetAltus": "Reset Altus",
+  "resetAltusDescription": "Reset all settings, tabs, WhatsApp sessions, themes, and scripts to their defaults. Altus will restart.",
+  "resetAltusConfirmTitle": "Reset Altus?",
+  "resetAltusConfirmDescription": "This will permanently delete all settings, tabs, logged-in WhatsApp sessions, custom themes, scripts, and keyboard shortcuts, then restart Altus. This action cannot be undone.",
+  "resetAltusConfirmAction": "Reset everything",
+  "resettingAltus": "Resetting...",
+  "resetAltusFailed": "Failed to reset Altus. Please try again."
 }

@@ -174,6 +174,10 @@ contextBridge.exposeInMainWorld("clickMenuItem", (id: string) =>
   ipcRenderer.invoke("menu-item-click", id)
 );
 
+contextBridge.exposeInMainWorld("resetAltus", () =>
+  ipcRenderer.invoke("reset-altus")
+);
+
 contextBridge.exposeInMainWorld("platform", process.platform);
 
 contextBridge.exposeInMainWorld("windowActions", {

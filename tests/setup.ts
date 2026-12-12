@@ -35,6 +35,7 @@ export function installBridge() {
     showMessageBox: vi.fn(async () => ({ response: 0, checkboxChecked: false })),
     getAppMenu: vi.fn(async () => []),
     clickMenuItem: vi.fn(async () => undefined),
+    resetAltus: vi.fn(async () => undefined),
     platform: "linux",
   });
   return {

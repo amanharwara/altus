@@ -35,6 +35,9 @@ it("exposes the preload path and forwards store requests with the correct argume
   expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("script-store-get");
   await scripts.setScripts([]);
   expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("script-store-set", "scripts", []);
+  const resetAltus = exposed("resetAltus") as Window["resetAltus"];
+  await resetAltus();
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("reset-altus");
 });
 
 it("signals that the selected tab can receive WhatsApp links", () => {

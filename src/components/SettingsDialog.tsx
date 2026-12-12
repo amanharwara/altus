@@ -1,5 +1,12 @@
-import { Dialog, Tabs, TextField } from "@kobalte/core";
-import { Accessor, Component, Setter, createSignal, useContext } from "solid-js";
+import { AlertDialog, Dialog, Tabs, TextField } from "@kobalte/core";
+import {
+  Accessor,
+  Component,
+  Setter,
+  Show,
+  createSignal,
+  useContext,
+} from "solid-js";
 import CloseIcon from "../icons/CloseIcon";
 import { getSettingValue, setSettingValue } from "../stores/settings/solid";
 import { StyledSwitch } from "./StyledSwitch";
@@ -16,13 +23,32 @@ const SettingsDialog: Component<{
     "general"
   );
   const [isRecordingShortcut, setIsRecordingShortcut] = createSignal(false);
+  const [showResetConfirm, setShowResetConfirm] = createSignal(false);
+  const [isResetting, setIsResetting] = createSignal(false);
+  const [resetError, setResetError] = createSignal<string | null>(null);
+
+  const handleResetAltus = async () => {
+    if (isResetting()) return;
+    setIsResetting(true);
+    setResetError(null);
+    try {
+      await window.resetAltus();
+    } catch (error) {
+      console.error("Failed to reset Altus:", error);
+      setIsResetting(false);
+      setResetError(t("resetAltusFailed"));
+    }
+  };
 
   return (
     <Dialog.Root
       open={props.isOpen()}
       onOpenChange={(open) => {
         if (!open) {
+          if (isResetting()) return;
           setIsRecordingShortcut(false);
+          setShowResetConfirm(false);
+          setResetError(null);
           setActivePage("general");
         }
         props.setIsOpen(open);
@@ -346,6 +372,36 @@ const SettingsDialog: Component<{
                   />
                 </TextField.Root>
               </div>
+              <section
+                aria-labelledby="settings-danger-zone-heading"
+                class="mt-4 pt-4 pb-2 border-t border-zinc-700"
+              >
+                <h3
+                  id="settings-danger-zone-heading"
+                  class="text-xs font-semibold text-red-400 uppercase tracking-wider mb-2"
+                >
+                  {t("dangerZone")}
+                </h3>
+                <div class="rounded border border-red-500/40 bg-red-950/20 p-3 flex items-center justify-between gap-4">
+                  <div class="flex flex-col gap-1">
+                    <div class="font-semibold text-white">{t("resetAltus")}</div>
+                    <div class="text-zinc-300 max-w-[36ch] leading-snug text-sm">
+                      {t("resetAltusDescription")}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetError(null);
+                      setShowResetConfirm(true);
+                    }}
+                    disabled={isResetting()}
+                    class="shrink-0 px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded outline-hidden border border-transparent focus:border-red-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {t("resetAltus")}
+                  </button>
+                </div>
+              </section>
                 </Tabs.Content>
                 <Tabs.Content
                   value="keybindings"
@@ -360,6 +416,59 @@ const SettingsDialog: Component<{
           </Dialog.Content>
         </div>
       </Dialog.Portal>
+      <AlertDialog.Root
+        open={showResetConfirm()}
+        onOpenChange={(open) => {
+          if (isResetting()) return;
+          setShowResetConfirm(open);
+          if (!open) setResetError(null);
+        }}
+      >
+        <AlertDialog.Portal>
+          <AlertDialog.Overlay class="fixed inset-0 z-50 bg-black/50" />
+          <div class="fixed inset-0 z-50 flex items-center justify-center">
+            <AlertDialog.Content class="flex flex-col z-50 bg-zinc-800 text-white border rounded border-red-500/40 min-w-[24rem] max-w-[min(calc(100vw_-_2rem),28rem)] p-4 shadow-xl">
+              <AlertDialog.Title class="font-semibold text-base text-white">
+                {t("resetAltusConfirmTitle")}
+              </AlertDialog.Title>
+              <AlertDialog.Description class="text-sm text-zinc-300 leading-relaxed mt-2">
+                {t("resetAltusConfirmDescription")}
+              </AlertDialog.Description>
+              <Show when={resetError()}>
+                {(message) => (
+                  <p role="alert" class="text-sm text-red-400 mt-2">
+                    {message()}
+                  </p>
+                )}
+              </Show>
+              <div class="flex items-center justify-end gap-2 mt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isResetting()) return;
+                    setShowResetConfirm(false);
+                    setResetError(null);
+                  }}
+                  disabled={isResetting()}
+                  class="px-3 py-1.5 text-sm font-medium text-zinc-200 bg-zinc-700 hover:bg-zinc-600 rounded outline-hidden border border-transparent focus:border-zinc-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {t("Cancel")}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetAltus}
+                  disabled={isResetting()}
+                  class="px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded outline-hidden border border-transparent focus:border-red-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isResetting()
+                    ? t("resettingAltus")
+                    : t("resetAltusConfirmAction")}
+                </button>
+              </div>
+            </AlertDialog.Content>
+          </div>
+        </AlertDialog.Portal>
+      </AlertDialog.Root>
     </Dialog.Root>
   );
 };

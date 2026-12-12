@@ -71,6 +71,41 @@ it("persists settings changed through the real settings dialog", async () => {
   expect(window.electronSettingsStore.setSetting).toHaveBeenCalledWith("defaultDownloadDir", "/tmp/downloads");
 });
 
+it("requires confirmation in the Danger Zone before resetting Altus and surfaces errors", async () => {
+  const { default: SettingsDialog } = await import("../src/components/SettingsDialog");
+  render(() => {
+    const [open, setOpen] = createSignal(true);
+    return <SettingsDialog isOpen={open} setIsOpen={setOpen} />;
+  });
+
+  const resetButton = await screen.findByRole("button", { name: "resetAltus" });
+  expect(screen.getByText("dangerZone")).toBeInTheDocument();
+
+  await userEvent.click(resetButton);
+  expect(await screen.findByRole("alertdialog", { name: "resetAltusConfirmTitle" })).toBeInTheDocument();
+  expect(window.resetAltus).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog", { name: "resetAltusConfirmTitle" })).not.toBeInTheDocument()
+  );
+  expect(window.resetAltus).not.toHaveBeenCalled();
+
+  const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.mocked(window.resetAltus).mockRejectedValueOnce(new Error("boom"));
+
+  await userEvent.click(await screen.findByRole("button", { name: "resetAltus" }));
+  await screen.findByRole("alertdialog", { name: "resetAltusConfirmTitle" });
+  await userEvent.click(screen.getByRole("button", { name: "resetAltusConfirmAction" }));
+
+  expect(window.resetAltus).toHaveBeenCalledTimes(1);
+  expect(await screen.findByRole("alert")).toHaveTextContent("resetAltusFailed");
+  expect(consoleErrorSpy).toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole("button", { name: "resetAltusConfirmAction" }));
+  expect(window.resetAltus).toHaveBeenCalledTimes(2);
+});
+
 it("creates a CSS theme through the theme manager and confirms deletion", async () => {
   const { default: ThemeManager } = await import("../src/components/ThemeManagerDialog");
   const { themeStore } = await import("../src/stores/themes/solid");

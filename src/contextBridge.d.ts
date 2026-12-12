@@ -43,6 +43,7 @@ declare global {
       keyMissing: (key: string) => Promise<void>;
     };
     clickMenuItem: (id: string) => Promise<void>;
+    resetAltus: () => Promise<void>;
     platform: NodeJS.Platform;
   }
 }
