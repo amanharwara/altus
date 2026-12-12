@@ -725,19 +725,6 @@ const ThemeManagerDialog: Component<{
                       >
                         {t("addTheme")}
                       </button>
-                      <Show
-                        when={themeStore.themes.some(
-                          (theme) =>
-                            !isBuiltInWhatsAppTheme(theme.id) && !!theme.colors
-                        )}
-                      >
-                        <button
-                          type="button"
-                          class="px-3 py-1.5 text-sm border border-altus-500 bg-altus-700/70 hover:bg-altus-600 rounded-md focus:bg-altus-600 focus:border-brand-400 outline-hidden transition-colors"
-                        >
-                          {t("updateThemes")}
-                        </button>
-                      </Show>
                     </div>
                   </Tabs.Content>
 
