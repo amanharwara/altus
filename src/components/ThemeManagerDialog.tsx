@@ -32,6 +32,8 @@ import {
   APP_THEMES,
   type CustomAppTheme,
   DEFAULT_APP_THEME,
+  DEFAULT_SYSTEM_DARK_APP_THEME,
+  DEFAULT_SYSTEM_LIGHT_APP_THEME,
   type Theme,
   type ThemeColors,
   deriveAppThemeVariables,
@@ -52,7 +54,11 @@ const whatsappThemePresets: Record<string, ThemeColors> = {
 };
 
 const appThemePresets: Record<string, ThemeColors> = {
-  ...Object.fromEntries(APP_THEMES.map((theme) => [theme.id, theme.colors])),
+  ...Object.fromEntries(
+    APP_THEMES.filter((theme): theme is typeof theme & { colors: ThemeColors } =>
+      Boolean(theme.colors)
+    ).map((theme) => [theme.id, theme.colors])
+  ),
   midnightMint: { bg: "#0c1418", fg: "#eefaf5", ac: "#10b981" },
   espresso: { bg: "#140f0d", fg: "#f5ede8", ac: "#c78b5e" },
 };
@@ -137,13 +143,39 @@ const WhatsAppThemeThumbnail: Component<{ theme: Theme }> = (props) => {
   );
 };
 
-const AppThemeThumbnail: Component<{ colors?: ThemeColors }> = (props) => {
+const SystemThemeThumbnail: Component = () => (
+  <div
+    aria-hidden="true"
+    class="w-14 h-10 rounded-md border border-altus-500/80 overflow-hidden grid grid-cols-2 shrink-0 shadow-xs"
+  >
+    <div class="bg-[#0c0b1d] p-1 flex flex-col justify-between border-r border-[#31305c]">
+      <span class="h-1 w-3 rounded-xs bg-[#0365db]" />
+      <div class="rounded-xs bg-[#121126] border border-[#31305c] p-0.5 flex flex-col gap-0.5">
+        <span class="h-1 w-3 rounded-full bg-white/80" />
+        <span class="h-1 w-2 rounded-xs bg-[#0365db] self-end" />
+      </div>
+    </div>
+    <div class="bg-[#f1f5f9] p-1 flex flex-col justify-between">
+      <span class="h-1 w-3 rounded-xs bg-[#0365db]" />
+      <div class="rounded-xs bg-white border border-[#cbd5e1] p-0.5 flex flex-col gap-0.5">
+        <span class="h-1 w-3 rounded-full bg-[#1b173e]/80" />
+        <span class="h-1 w-2 rounded-xs bg-[#0365db] self-end" />
+      </div>
+    </div>
+  </div>
+);
+
+const AppThemeThumbnail: Component<{
+  colors?: ThemeColors;
+  isSystem?: boolean;
+}> = (props) => {
   const vars = createMemo(() =>
     props.colors ? deriveAppThemeVariables(props.colors) : null
   );
 
   return (
-    <Show when={vars()} fallback={<CssThumbnailFallback />}>
+    <Show when={!props.isSystem} fallback={<SystemThemeThumbnail />}>
+      <Show when={vars()} fallback={<CssThumbnailFallback />}>
       {(palette) => (
         <div
           aria-hidden="true"
@@ -189,6 +221,7 @@ const AppThemeThumbnail: Component<{ colors?: ThemeColors }> = (props) => {
           </div>
         </div>
       )}
+      </Show>
     </Show>
   );
 };
@@ -282,6 +315,7 @@ const AppThemeCard: Component<{
   name: string;
   subtitle: string;
   colors?: ThemeColors;
+  isSystem?: boolean;
   selected: boolean;
   onSelect: () => void;
   actions?: JSX.Element;
@@ -301,7 +335,7 @@ const AppThemeCard: Component<{
       onClick={props.onSelect}
       class="flex items-center gap-3 grow min-w-0 text-left outline-hidden"
     >
-      <AppThemeThumbnail colors={props.colors} />
+      <AppThemeThumbnail colors={props.colors} isSystem={props.isSystem} />
       <div class="min-w-0 grow">
         <div class="flex items-center gap-2">
           <span class="text-sm font-medium truncate">{props.name}</span>
@@ -575,6 +609,17 @@ const ThemeManagerDialog: Component<{
     CustomAppTheme | undefined
   >(undefined);
 
+  const concreteAppThemeOptions = createMemo(() => [
+    ...APP_THEMES.filter((theme) => theme.id !== "system").map((theme) => ({
+      id: theme.id as string,
+      label: t(theme.nameKey),
+    })),
+    ...(themeStore.appThemes ?? []).map((theme) => ({
+      id: theme.id,
+      label: theme.name,
+    })),
+  ]);
+
   return (
     <>
       <Dialog.Root
@@ -710,15 +755,93 @@ const ThemeManagerDialog: Component<{
                     >
                       <For each={APP_THEMES}>
                         {(appTheme) => (
-                          <AppThemeCard
-                            name={t(appTheme.nameKey)}
-                            subtitle={t(appTheme.descriptionKey)}
-                            colors={appTheme.colors}
-                            selected={getSettingValue("appTheme") === appTheme.id}
-                            onSelect={() =>
-                              setSettingValue("appTheme", appTheme.id)
-                            }
-                          />
+                          <>
+                            <AppThemeCard
+                              name={t(appTheme.nameKey)}
+                              subtitle={t(appTheme.descriptionKey)}
+                              colors={appTheme.colors}
+                              isSystem={appTheme.id === "system"}
+                              selected={
+                                getSettingValue("appTheme") === appTheme.id
+                              }
+                              onSelect={() =>
+                                setSettingValue("appTheme", appTheme.id)
+                              }
+                            />
+                            <Show
+                              when={
+                                appTheme.id === "system" &&
+                                getSettingValue("appTheme") === "system"
+                              }
+                            >
+                              <div class="grid grid-cols-2 gap-2.5 px-3 py-2.5 rounded-lg border border-altus-600/80 bg-altus-900/40 shrink-0">
+                                <StyledSelect
+                                  rootClass="flex-col"
+                                  multiple={false}
+                                  label={
+                                    <span class="text-xs font-medium text-altus-300">
+                                      {t("systemLightAppTheme")}
+                                    </span>
+                                  }
+                                  options={concreteAppThemeOptions()}
+                                  optionValue="id"
+                                  optionTextValue="label"
+                                  value={
+                                    concreteAppThemeOptions().find(
+                                      (option) =>
+                                        option.id ===
+                                        getSettingValue("systemLightAppTheme")
+                                    ) ?? concreteAppThemeOptions()[0]
+                                  }
+                                  onChange={(option) => {
+                                    if (!option) return;
+                                    setSettingValue(
+                                      "systemLightAppTheme",
+                                      option.id
+                                    );
+                                  }}
+                                  valueRender={(state) =>
+                                    state.selectedOption().label
+                                  }
+                                  itemLabelRender={(item) =>
+                                    item.rawValue.label
+                                  }
+                                />
+                                <StyledSelect
+                                  rootClass="flex-col"
+                                  multiple={false}
+                                  label={
+                                    <span class="text-xs font-medium text-altus-300">
+                                      {t("systemDarkAppTheme")}
+                                    </span>
+                                  }
+                                  options={concreteAppThemeOptions()}
+                                  optionValue="id"
+                                  optionTextValue="label"
+                                  value={
+                                    concreteAppThemeOptions().find(
+                                      (option) =>
+                                        option.id ===
+                                        getSettingValue("systemDarkAppTheme")
+                                    ) ?? concreteAppThemeOptions()[0]
+                                  }
+                                  onChange={(option) => {
+                                    if (!option) return;
+                                    setSettingValue(
+                                      "systemDarkAppTheme",
+                                      option.id
+                                    );
+                                  }}
+                                  valueRender={(state) =>
+                                    state.selectedOption().label
+                                  }
+                                  itemLabelRender={(item) =>
+                                    item.rawValue.label
+                                  }
+                                />
+                              </div>
+                            </Show>
+                          </>
                         )}
                       </For>
                       <For each={themeStore.appThemes ?? []}>
@@ -754,6 +877,24 @@ const ThemeManagerDialog: Component<{
                                       setSettingValue(
                                         "appTheme",
                                         DEFAULT_APP_THEME
+                                      );
+                                    }
+                                    if (
+                                      getSettingValue("systemLightAppTheme") ===
+                                      customTheme.id
+                                    ) {
+                                      setSettingValue(
+                                        "systemLightAppTheme",
+                                        DEFAULT_SYSTEM_LIGHT_APP_THEME
+                                      );
+                                    }
+                                    if (
+                                      getSettingValue("systemDarkAppTheme") ===
+                                      customTheme.id
+                                    ) {
+                                      setSettingValue(
+                                        "systemDarkAppTheme",
+                                        DEFAULT_SYSTEM_DARK_APP_THEME
                                       );
                                     }
                                     removeAppTheme(customTheme);

@@ -193,6 +193,54 @@ it("applies live preview in the app theme editor and restores the active theme w
   expect(document.getElementById("altus-app-theme-style")).toBeNull();
 });
 
+it("syncs app theme with OS color scheme when System is selected", async () => {
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  const mediaQuery = {
+    matches: true,
+    media: "(prefers-color-scheme: dark)",
+    addEventListener: vi.fn((_event: string, listener: (e: MediaQueryListEvent) => void) => {
+      listeners.add(listener);
+    }),
+    removeEventListener: vi.fn((_event: string, listener: (e: MediaQueryListEvent) => void) => {
+      listeners.delete(listener);
+    }),
+  };
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: vi.fn(() => mediaQuery),
+  });
+
+  const { default: App } = await import("../src/App");
+  render(() => <App />);
+
+  bridge.emit("onOpenThemeManager");
+  await screen.findByRole("dialog", { name: "Theme Manager" });
+  await userEvent.click(screen.getByRole("tab", { name: "appThemes" }));
+  await userEvent.click(screen.getByRole("radio", { name: /appThemeSystem/ }));
+
+  expect(window.electronSettingsStore.setSetting).toHaveBeenCalledWith("appTheme", "system");
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+
+  mediaQuery.matches = false;
+  for (const listener of listeners) {
+    listener({ matches: false } as MediaQueryListEvent);
+  }
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("light"));
+
+  mediaQuery.matches = true;
+  for (const listener of listeners) {
+    listener({ matches: true } as MediaQueryListEvent);
+  }
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+
+  const darkThemeSelect = screen.getByRole("button", { name: /systemDarkAppTheme/ });
+  await userEvent.click(darkThemeSelect);
+  await userEvent.click(await screen.findByRole("option", { name: "appThemeDark" }));
+  expect(window.electronSettingsStore.setSetting).toHaveBeenCalledWith("systemDarkAppTheme", "dark");
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("dark"));
+});
+
 it("uses readable foreground colors for custom-colored tabs while keeping default tabs theme-aware", async () => {
   const { getDefaultSettings } = await import("../src/stores/settings/common");
   const { getDefaultTab } = await import("../src/stores/tabs/common");

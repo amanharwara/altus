@@ -52,6 +52,9 @@ vi.mock("electron", async () => {
       setApplicationMenu: vi.fn(),
     },
     nativeImage: { createFromPath: vi.fn() },
+    nativeTheme: Object.assign(new EventEmitter(), {
+      shouldUseDarkColors: true,
+    }),
     clipboard: {},
     dialog: {},
     MenuItem: {},
@@ -146,11 +149,12 @@ function countElectronRadioGroups(items: MenuItemConstructorOptions[]) {
   return groups;
 }
 
-it.each(["altus", "ocean"])(
+it.each(["system", "altus", "ocean"])(
   "keeps built-in and custom app themes in one mutually exclusive radio group when %s is active",
   async (activeId) => {
     const submenu = await getAppThemeSubmenu(activeId);
     expect(submenu.map((item) => item.id)).toEqual([
+      "app-theme-system",
       "app-theme-altus",
       "app-theme-dark",
       "app-theme-light",

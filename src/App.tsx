@@ -29,6 +29,7 @@ import {
   DEFAULT_APP_THEME,
   buildCustomAppThemeCSS,
   isBuiltInAppTheme,
+  resolveAppThemeId,
 } from "./stores/themes/common";
 
 const App: Component = () => {
@@ -86,13 +87,37 @@ const App: Component = () => {
     })
   );
 
+  const colorSchemeMedia =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)")
+      : null;
+  const [prefersDark, setPrefersDark] = createSignal(
+    colorSchemeMedia ? colorSchemeMedia.matches : true
+  );
+  if (colorSchemeMedia) {
+    const handleColorSchemeChange = (event: MediaQueryListEvent) => {
+      setPrefersDark(event.matches);
+    };
+    colorSchemeMedia.addEventListener("change", handleColorSchemeChange);
+    onCleanup(() => {
+      colorSchemeMedia.removeEventListener("change", handleColorSchemeChange);
+    });
+  }
+
   createEffect(() => {
     const preview = previewAppTheme();
-    const activeAppThemeId = getSettingValue("appTheme");
+    const resolvedAppThemeId = resolveAppThemeId(
+      getSettingValue("appTheme"),
+      prefersDark(),
+      {
+        light: getSettingValue("systemLightAppTheme"),
+        dark: getSettingValue("systemDarkAppTheme"),
+      }
+    );
     const customAppTheme =
       preview ??
       (themeStore.appThemes ?? []).find(
-        (theme) => theme.id === activeAppThemeId
+        (theme) => theme.id === resolvedAppThemeId
       );
     const styleId = "altus-app-theme-style";
     const existingStyle = document.getElementById(styleId);
@@ -110,9 +135,9 @@ const App: Component = () => {
       }
     } else {
       document.documentElement.dataset.appTheme = isBuiltInAppTheme(
-        activeAppThemeId
+        resolvedAppThemeId
       )
-        ? activeAppThemeId
+        ? resolvedAppThemeId
         : DEFAULT_APP_THEME;
       existingStyle?.remove();
     }

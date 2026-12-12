@@ -5,8 +5,10 @@ import {
   ThemeStoreDefaults,
   buildCustomAppThemeCSS,
   deriveAppThemeVariables,
+  getAppThemeWindowBackground,
   getReadableForeground,
   normalizeHexColor,
+  resolveAppThemeId,
 } from "../src/stores/themes/common";
 
 beforeEach(() => vi.resetModules());
@@ -142,4 +144,16 @@ it("derives dark and light app surfaces and accent shades", () => {
   expect(light["--color-altus-700"]).toBe("#e0e0e0");
   expect(light["--color-altus-800"]).toBe("#fafafa");
   expect(light["--color-brand-200"]).toBe("#0000ff");
+});
+
+it("resolves system app theme and window background from OS color scheme", () => {
+  expect(resolveAppThemeId("system", true)).toBe("altus");
+  expect(resolveAppThemeId("system", false)).toBe("light");
+  expect(resolveAppThemeId("system", true, { light: "light", dark: "dark" })).toBe("dark");
+  expect(resolveAppThemeId("system", false, { light: "custom-light", dark: "dark" })).toBe("custom-light");
+  expect(resolveAppThemeId("system", true, { light: "system", dark: "system" })).toBe("altus");
+  expect(resolveAppThemeId("dark", false)).toBe("dark");
+  expect(getAppThemeWindowBackground("system", [], true)).toBe("#080714");
+  expect(getAppThemeWindowBackground("system", [], true, { dark: "dark" })).toBe("#171717");
+  expect(getAppThemeWindowBackground("system", [], false)).toBe("#e2e8f0");
 });

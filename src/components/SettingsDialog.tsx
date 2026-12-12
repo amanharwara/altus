@@ -3,6 +3,7 @@ import {
   Accessor,
   Component,
   Setter,
+  Show,
   createMemo,
   createSignal,
   useContext,
@@ -35,6 +36,9 @@ const SettingsDialog: Component<{
       label: theme.name,
     })),
   ]);
+  const concreteAppThemeOptions = createMemo(() =>
+    appThemeOptions().filter((option) => option.id !== "system")
+  );
 
   return (
     <Dialog.Root
@@ -129,6 +133,72 @@ const SettingsDialog: Component<{
                   itemLabelRender={(item) => item.rawValue.label}
                 />
               </div>
+              <Show when={getSettingValue("appTheme") === "system"}>
+                <div class="py-2.5">
+                  <StyledSelect
+                    rootClass="items-start justify-between"
+                    triggerClass="min-w-[15ch]"
+                    multiple={false}
+                    label={
+                      <div class="flex flex-col gap-1.5">
+                        <div class="font-semibold">
+                          {t("systemLightAppTheme")}
+                        </div>
+                        <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
+                          {t("systemLightAppThemeDescription")}
+                        </div>
+                      </div>
+                    }
+                    options={concreteAppThemeOptions()}
+                    optionValue="id"
+                    optionTextValue="label"
+                    value={
+                      concreteAppThemeOptions().find(
+                        (theme) =>
+                          theme.id === getSettingValue("systemLightAppTheme")
+                      ) ?? concreteAppThemeOptions()[0]
+                    }
+                    onChange={(theme) => {
+                      if (!theme) return;
+                      setSettingValue("systemLightAppTheme", theme.id);
+                    }}
+                    valueRender={(state) => state.selectedOption().label}
+                    itemLabelRender={(item) => item.rawValue.label}
+                  />
+                </div>
+                <div class="py-2.5">
+                  <StyledSelect
+                    rootClass="items-start justify-between"
+                    triggerClass="min-w-[15ch]"
+                    multiple={false}
+                    label={
+                      <div class="flex flex-col gap-1.5">
+                        <div class="font-semibold">
+                          {t("systemDarkAppTheme")}
+                        </div>
+                        <div class="text-altus-300 max-w-[30ch] leading-snug text-sm">
+                          {t("systemDarkAppThemeDescription")}
+                        </div>
+                      </div>
+                    }
+                    options={concreteAppThemeOptions()}
+                    optionValue="id"
+                    optionTextValue="label"
+                    value={
+                      concreteAppThemeOptions().find(
+                        (theme) =>
+                          theme.id === getSettingValue("systemDarkAppTheme")
+                      ) ?? concreteAppThemeOptions()[0]
+                    }
+                    onChange={(theme) => {
+                      if (!theme) return;
+                      setSettingValue("systemDarkAppTheme", theme.id);
+                    }}
+                    valueRender={(state) => state.selectedOption().label}
+                    itemLabelRender={(item) => item.rawValue.label}
+                  />
+                </div>
+              </Show>
               <div class="py-2.5">
                 <StyledSwitch
                   checked={getSettingValue("translucentUI")}

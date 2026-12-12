@@ -7,6 +7,7 @@ import {
   Menu,
   MenuItem,
   nativeImage,
+  nativeTheme,
   session,
   shell,
   Tray,
@@ -159,7 +160,12 @@ function quitApp() {
 function getActiveAppThemeWindowBackground(): string {
   return getAppThemeWindowBackground(
     getSettingWithDefault("appTheme"),
-    electronThemeStore.get("appThemes") ?? []
+    electronThemeStore.get("appThemes") ?? [],
+    nativeTheme?.shouldUseDarkColors ?? true,
+    {
+      light: getSettingWithDefault("systemLightAppTheme"),
+      dark: getSettingWithDefault("systemDarkAppTheme"),
+    }
   );
 }
 
@@ -256,6 +262,16 @@ function createWindow() {
 
   mainWindow.on("blur", () => mainWindow.webContents.send("window-blurred"));
   mainWindow.on("focus", () => mainWindow.webContents.send("window-focused"));
+
+  const handleNativeThemeUpdated = () => {
+    if (getSettingWithDefault("appTheme") === "system" && !mainWindow.isDestroyed()) {
+      mainWindow.setBackgroundColor(getActiveAppThemeWindowBackground());
+    }
+  };
+  nativeTheme?.on?.("updated", handleNativeThemeUpdated);
+  mainWindow.on("closed", () => {
+    nativeTheme?.off?.("updated", handleNativeThemeUpdated);
+  });
 
   mainWindow.on("close", (event) => {
     const shouldCloseToTray = getSettingWithDefault("closeToTray");
@@ -624,6 +640,13 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
       if (settings.appTheme?.value !== previous.appTheme?.value) {
         mainWindow.setBackgroundColor(getActiveAppThemeWindowBackground());
         refreshApplicationMenu(mainWindow);
+      } else if (
+        settings.systemLightAppTheme?.value !==
+          previous.systemLightAppTheme?.value ||
+        settings.systemDarkAppTheme?.value !==
+          previous.systemDarkAppTheme?.value
+      ) {
+        mainWindow.setBackgroundColor(getActiveAppThemeWindowBackground());
       }
       if (settings.translucentUI?.value !== previous.translucentUI?.value) {
         refreshApplicationMenu(mainWindow);

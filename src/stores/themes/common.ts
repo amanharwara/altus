@@ -1,6 +1,11 @@
 import { getLuminance, mix, toHex } from "color2k";
 
-export const BUILT_IN_APP_THEME_IDS = ["altus", "dark", "light"] as const;
+export const BUILT_IN_APP_THEME_IDS = [
+  "altus",
+  "dark",
+  "light",
+  "system",
+] as const;
 export type BuiltInAppThemeId = (typeof BUILT_IN_APP_THEME_IDS)[number];
 export type AppThemeId = string;
 
@@ -24,10 +29,16 @@ export type AppThemeDefinition = {
   nameKey: string;
   descriptionKey: string;
   windowBackground: string;
-  colors: ThemeColors;
+  colors?: ThemeColors;
 };
 
 export const APP_THEMES: readonly AppThemeDefinition[] = [
+  {
+    id: "system",
+    nameKey: "appThemeSystem",
+    descriptionKey: "appThemeSystemDescription",
+    windowBackground: "#080714",
+  },
   {
     id: "altus",
     nameKey: "appThemeAltus",
@@ -52,15 +63,41 @@ export const APP_THEMES: readonly AppThemeDefinition[] = [
 ] as const;
 
 export const DEFAULT_APP_THEME: BuiltInAppThemeId = "altus";
+export const DEFAULT_SYSTEM_LIGHT_APP_THEME: BuiltInAppThemeId = "light";
+export const DEFAULT_SYSTEM_DARK_APP_THEME: BuiltInAppThemeId = "altus";
+
+export type SystemAppThemes = {
+  light?: string;
+  dark?: string;
+};
 
 export function isBuiltInAppTheme(id: string): id is BuiltInAppThemeId {
   return (BUILT_IN_APP_THEME_IDS as readonly string[]).includes(id);
 }
 
+export function resolveAppThemeId(
+  id: string | undefined,
+  prefersDark: boolean,
+  systemThemes?: SystemAppThemes
+): string {
+  if (id === "system") {
+    const target = prefersDark ? systemThemes?.dark : systemThemes?.light;
+    if (target && target !== "system") return target;
+    return prefersDark
+      ? DEFAULT_SYSTEM_DARK_APP_THEME
+      : DEFAULT_SYSTEM_LIGHT_APP_THEME;
+  }
+  return id ?? DEFAULT_APP_THEME;
+}
+
 export function getAppThemeDefinition(
   id: string | undefined
 ): AppThemeDefinition {
-  return APP_THEMES.find((theme) => theme.id === id) ?? APP_THEMES[0];
+  return (
+    APP_THEMES.find((theme) => theme.id === id) ??
+    APP_THEMES.find((theme) => theme.id === DEFAULT_APP_THEME) ??
+    APP_THEMES[0]
+  );
 }
 
 function mixHex(base: string, target: string, weight: number): string {
@@ -150,13 +187,16 @@ export function buildCustomAppThemeCSS(theme: CustomAppTheme): string {
 
 export function getAppThemeWindowBackground(
   id: string | undefined,
-  customAppThemes: readonly CustomAppTheme[] = []
+  customAppThemes: readonly CustomAppTheme[] = [],
+  prefersDark = true,
+  systemThemes?: SystemAppThemes
 ): string {
-  const custom = customAppThemes.find((theme) => theme.id === id);
+  const resolvedId = resolveAppThemeId(id, prefersDark, systemThemes);
+  const custom = customAppThemes.find((theme) => theme.id === resolvedId);
   if (custom?.colors) {
     return deriveAppThemeVariables(custom.colors)["--color-altus-950"];
   }
-  return getAppThemeDefinition(id).windowBackground;
+  return getAppThemeDefinition(resolvedId).windowBackground;
 }
 
 export const BUILT_IN_WHATSAPP_THEME_IDS = ["default", "dark", "altus"] as const;
