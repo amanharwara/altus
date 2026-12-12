@@ -1,71 +1,27 @@
+import { getLuminance, mix, parseToRgba, toHex } from "color2k";
 import type { Theme } from "./common";
 
-function parseHexColor(hex: string): [number, number, number] | null {
+export function normalizeHexColor(hex: string): string | null {
   const cleaned = hex.trim().replace(/^#/, "");
-  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
-    return [
-      parseInt(cleaned[0] + cleaned[0], 16),
-      parseInt(cleaned[1] + cleaned[1], 16),
-      parseInt(cleaned[2] + cleaned[2], 16),
-    ];
-  }
-  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
-    return [
-      parseInt(cleaned.slice(0, 2), 16),
-      parseInt(cleaned.slice(2, 4), 16),
-      parseInt(cleaned.slice(4, 6), 16),
-    ];
-  }
-  return null;
-}
-
-function toHexColor([r, g, b]: [number, number, number]): string {
-  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
-  return (
-    "#" +
-    [clamp(r), clamp(g), clamp(b)]
-      .map((n) => n.toString(16).padStart(2, "0"))
-      .join("")
-  );
+  // Preserve support for hashless hex without accepting new color formats.
+  if (!/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(cleaned)) return null;
+  return toHex(`#${cleaned}`);
 }
 
 function mixHex(base: string, target: string, weight: number): string {
-  const c1 = parseHexColor(base);
-  const c2 = parseHexColor(target);
-  if (!c1 || !c2) return base;
-  return toHexColor([
-    c1[0] * (1 - weight) + c2[0] * weight,
-    c1[1] * (1 - weight) + c2[1] * weight,
-    c1[2] * (1 - weight) + c2[2] * weight,
-  ]);
-}
-
-function relativeLuminance(hex: string): number {
-  const rgb = parseHexColor(hex);
-  if (!rgb) return 0;
-  const [r, g, b] = rgb.map((v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
-
-export function normalizeHexColor(hex: string): string | null {
-  const rgb = parseHexColor(hex);
-  return rgb ? toHexColor(rgb) : null;
+  return toHex(mix(base, target, weight));
 }
 
 export function hexToRgbTriplet(hex: string): string {
-  const rgb = parseHexColor(hex);
-  if (!rgb) return "14, 13, 32";
-  return `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`;
+  const [r, g, b] = parseToRgba(normalizeHexColor(hex) ?? "#0e0d20");
+  return `${r}, ${g}, ${b}`;
 }
 
 export function buildWhatsAppThemeColorsCSS(colors: NonNullable<Theme["colors"]>): string {
   const bg = normalizeHexColor(colors.bg) ?? "#0e0d20";
   const fg = normalizeHexColor(colors.fg) ?? "#eef1fa";
   const ac = normalizeHexColor(colors.ac) ?? "#3a88d6";
-  const isLight = relativeLuminance(bg) >= 0.25;
+  const isLight = getLuminance(bg) >= 0.25;
   const mixDir = isLight ? "#000000" : "#ffffff";
   const mixOpp = isLight ? "#ffffff" : "#000000";
 
@@ -77,7 +33,7 @@ export function buildWhatsAppThemeColorsCSS(colors: NonNullable<Theme["colors"]>
   const bubbleOutgoing = isLight ? mixHex(ac, "#ffffff", 0.78) : mixHex(ac, bg, 0.7);
   const contentSecondary = mixHex(fg, bg, 0.35);
   const contentDisabled = mixHex(fg, bg, 0.55);
-  const contentOnAccent = relativeLuminance(ac) >= 0.204 ? "#1b173e" : "#ffffff";
+  const contentOnAccent = getLuminance(ac) >= 0.204 ? "#1b173e" : "#ffffff";
   const accentEmphasized = mixHex(ac, "#ffffff", 0.18);
   const accentDeemphasized = isLight ? mixHex(ac, "#ffffff", 0.82) : mixHex(ac, bg, 0.78);
   const divider = mixHex(bg, mixDir, 0.13);

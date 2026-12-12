@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWhatsAppThemeColorsCSS, normalizeHexColor } from "../src/stores/themes/whatsapp-colors";
+import { buildWhatsAppThemeColorsCSS, hexToRgbTriplet, normalizeHexColor } from "../src/stores/themes/whatsapp-colors";
 
 const dark = { bg: "#0e0d20", fg: "#eef1fa", ac: "#3a88d6" };
 
@@ -29,6 +29,11 @@ describe("WhatsApp color theme CSS", () => {
   it("normalizes accepted hex forms before emitting CSS", () => {
     expect(normalizeHexColor(" #AbC ")).toBe("#aabbcc");
     expect(normalizeHexColor("invalid")).toBeNull();
+    expect(normalizeHexColor("red")).toBeNull();
+    expect(normalizeHexColor("#abcd")).toBeNull();
+    expect(normalizeHexColor("FFFFFF")).toBe("#ffffff");
+    expect(hexToRgbTriplet(" AbC ")).toBe("170, 187, 204");
+    expect(hexToRgbTriplet("invalid")).toBe("14, 13, 32");
     expect(buildWhatsAppThemeColorsCSS({ bg: " 0e0d20 ", fg: "eef1fa", ac: "3a88d6" })).toBe(buildWhatsAppThemeColorsCSS(dark));
   });
 });
