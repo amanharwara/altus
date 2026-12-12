@@ -4,6 +4,17 @@ import { createSignal, useContext } from "solid-js";
 import { getActiveWebviewElement } from "../stores/tabs/solid";
 import { I18NContext } from "../i18n/solid";
 
+function buildNewChatUrl(phoneNumber: string): string | null {
+  const normalized = phoneNumber
+    .trim()
+    .replace(/^\+/, "")
+    .replace(/[\s\-().]+/g, "");
+  if (!normalized) return null;
+  const url = new URL("https://web.whatsapp.com/send/");
+  url.searchParams.set("phone", normalized);
+  return url.toString();
+}
+
 const NewChatDialog = (props: { close: () => void }) => {
   const { t } = useContext(I18NContext);
   const [phoneNumber, setPhoneNumber] = createSignal("");
@@ -34,12 +45,13 @@ const NewChatDialog = (props: { close: () => void }) => {
           </div>
           <Dialog.Description class="pt-0.5 pb-2">
             <form
-              onSubmit={() => {
+              onSubmit={(event) => {
+                event.preventDefault();
+                const url = buildNewChatUrl(phoneNumber());
+                if (!url) return;
                 const activeWebview = getActiveWebviewElement();
                 if (!activeWebview) return;
-                const number = phoneNumber();
-                if (!number) return;
-                activeWebview.src = `https://web.whatsapp.com/send/?phone=${number}`;
+                activeWebview.src = url;
                 props.close();
               }}
             >

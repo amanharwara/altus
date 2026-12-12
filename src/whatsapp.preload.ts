@@ -397,6 +397,14 @@ if (import.meta.env.DEV) {
   `);
 }
 
+window.addEventListener(
+  "pointerdown",
+  () => {
+    ipcRenderer.sendToHost("webview-pointerdown");
+  },
+  true
+);
+
 window.addEventListener("altus-notification-click", () => {
   ipcRenderer.send("notification-click", document.body.dataset.tabId);
 });

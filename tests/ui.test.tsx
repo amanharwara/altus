@@ -190,3 +190,69 @@ it("uses readable foreground colors for custom-colored tabs while keeping defaul
   expect(defaultTabEl.style.background).toBe("");
   expect(defaultTabEl.style.color).toBe("");
 });
+
+it("renders the custom titlebar icon cleanly and closes open menus on webview click or focus", async () => {
+  Object.assign(window, {
+    windowActions: {
+      isMaximized: vi.fn(async () => false),
+      isBlurred: vi.fn(async () => false),
+      onBlurred: vi.fn(),
+      onFocused: vi.fn(),
+      minimize: vi.fn(),
+      maximize: vi.fn(),
+      restore: vi.fn(),
+      close: vi.fn(),
+    },
+  });
+
+  const { createResource } = await import("solid-js");
+  const { default: CustomTitlebar } = await import("../src/components/CustomTitlebar");
+  const { default: WebView } = await import("../src/components/WebView");
+  const { getDefaultTab } = await import("../src/stores/tabs/common");
+  const tab = getDefaultTab();
+
+  render(() => {
+    const [menu] = createResource(async () => [
+      {
+        label: "Themes",
+        type: "submenu",
+        id: "themes",
+        commandId: 1,
+        checked: false,
+        submenu: [
+          {
+            label: "Theme Manager",
+            type: "normal",
+            id: "open-theme-manager",
+            commandId: 2,
+            checked: false,
+          },
+        ],
+      },
+    ] as unknown as import("../src/main").CloneableMenu);
+    return (
+      <>
+        <CustomTitlebar menu={menu} />
+        <WebView tab={tab} />
+      </>
+    );
+  });
+
+  const icon = screen.getByRole("img", { name: "Altus" });
+  expect(icon).toHaveAttribute("src", "./assets/icons/icon.png");
+
+  const themesTrigger = await screen.findByRole("menuitem", { name: "Themes" });
+  await userEvent.click(themesTrigger);
+  expect(await screen.findByRole("menuitem", { name: "Theme Manager" })).toBeInTheDocument();
+
+  const webview = document.getElementById(`webview-${tab.id}`)!;
+  const ipcEvent = Object.assign(new Event("ipc-message"), { channel: "webview-pointerdown" });
+  webview.dispatchEvent(ipcEvent);
+  await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Theme Manager" })).not.toBeInTheDocument());
+
+  await userEvent.click(themesTrigger);
+  expect(await screen.findByRole("menuitem", { name: "Theme Manager" })).toBeInTheDocument();
+
+  webview.dispatchEvent(new Event("focus"));
+  await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Theme Manager" })).not.toBeInTheDocument());
+});

@@ -9,6 +9,7 @@ import {
   Show,
   Switch,
   createSignal,
+  onCleanup,
 } from "solid-js";
 import { CloneableMenu } from "../main";
 import { Menubar } from "@kobalte/core";
@@ -117,11 +118,23 @@ const CustomTitlebar: Component<{
 }> = (props) => {
   const [maximized, setMaximized] = createSignal(false);
   const [blurred, setBlurred] = createSignal(false);
+  const [openMenu, setOpenMenu] = createSignal<string | null>(null);
+
+  const closeOpenMenu = () => setOpenMenu(null);
+  window.addEventListener("altus-close-titlebar-menu", closeOpenMenu);
+  window.addEventListener("blur", closeOpenMenu);
+  onCleanup(() => {
+    window.removeEventListener("altus-close-titlebar-menu", closeOpenMenu);
+    window.removeEventListener("blur", closeOpenMenu);
+  });
 
   window.windowActions.isMaximized().then(setMaximized).catch(console.error);
   window.windowActions.isBlurred().then(setBlurred).catch(console.error);
 
-  window.windowActions.onBlurred(() => setBlurred(true));
+  window.windowActions.onBlurred(() => {
+    setBlurred(true);
+    closeOpenMenu();
+  });
   window.windowActions.onFocused(() => setBlurred(false));
 
   const toggleMaximize = async () => {
@@ -143,12 +156,14 @@ const CustomTitlebar: Component<{
         "opacity-75": blurred(),
       }}
     >
-      <div class="p-1.5 mx-0.5">
-        <img src="./assets/icons/icon.png?url" class="w-full h-full" />
+      <div class="p-1.5 mx-0.5 flex items-center shrink-0">
+        <img src="./assets/icons/icon.png" alt="Altus" class="w-5 h-5" />
       </div>
       <Show when={props.menu()}>
         <Menubar.Menubar
           data-custom-titlebar-menu
+          value={openMenu()}
+          onValueChange={(value) => setOpenMenu(value ?? null)}
           class="flex select-none [-webkit-app-region:no-drag]"
         >
           <For each={props.menu()}>
