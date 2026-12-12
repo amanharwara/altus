@@ -12,11 +12,10 @@ import {
   Tray,
   webContents,
 } from "electron";
-import fs from "fs";
 import path from "path";
 import { pathToFileURL } from "node:url";
 import { electronTabStore } from "./stores/tabs/electron";
-import { Tab, TabStore } from "./stores/tabs/common";
+import { TabStore } from "./stores/tabs/common";
 import { electronThemeStore } from "./stores/themes/electron";
 import { ThemeStore } from "./stores/themes/common";
 import { electronScriptStore } from "./stores/scripts/electron";
@@ -44,6 +43,7 @@ import AutoLaunch from "auto-launch";
 import electronDl from "electron-dl";
 import contextMenu from "electron-context-menu";
 import { isPartitionPermissionGranted } from "./permissions";
+import { pruneUnusedPartitions } from "./partitions";
 import { isShowcaseModeArgv } from "./utils/cli";
 
 let showcaseMode = import.meta.env.DEV && isShowcaseModeArgv(process.argv);
@@ -478,33 +478,6 @@ function deliverWhatsappLinks(mainWindow: BrowserWindow) {
   for (const url of pendingWhatsappLinks.splice(0)) {
     contents.send("open-whatsapp-link", url);
   }
-}
-
-function pruneUnusedPartitions(
-  tabs: Tab[],
-  previouslyClosedTab: Tab | null,
-  userDataPath: string
-) {
-  const partitionsDirectoryPath = path.join(userDataPath, "Partitions");
-
-  const doesPartitionsDirectoryExist = fs.existsSync(partitionsDirectoryPath);
-  if (!doesPartitionsDirectoryExist) return;
-
-  const partitions = fs.readdirSync(partitionsDirectoryPath);
-
-  const tabIds = tabs.map((tab) => tab.id.toLowerCase());
-  if (previouslyClosedTab) {
-    tabIds.push(previouslyClosedTab.id);
-  }
-
-  partitions
-    .filter((id) => !tabIds.includes(id))
-    .forEach((id) => {
-      const partitionPath = path.join(partitionsDirectoryPath, id);
-      fs.rmSync(partitionPath, {
-        recursive: true,
-      });
-    });
 }
 
 function changeAutoHideMenuBar(mainWindow: BrowserWindow, value: boolean) {
