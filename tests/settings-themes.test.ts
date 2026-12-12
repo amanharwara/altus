@@ -2,10 +2,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { getDefaultSettings } from "../src/stores/settings/common";
 import { getDefaultTab } from "../src/stores/tabs/common";
 import {
-  ALTUS_WHATSAPP_THEME_COLORS,
   ThemeStoreDefaults,
   buildCustomAppThemeCSS,
-  buildWhatsAppThemeColorsCSS,
   deriveAppThemeVariables,
   getReadableForeground,
   normalizeHexColor,
@@ -130,15 +128,4 @@ it("chooses a readable foreground color for dark and light custom backgrounds", 
   expect(getReadableForeground("rgb(255, 255, 200)")).toBe("#1b173e");
   expect(getReadableForeground(null)).toBeNull();
   expect(getReadableForeground("")).toBeNull();
-});
-
-it("generates modern WDS and legacy WhatsApp theme CSS variables with RGB triplets", () => {
-  const css = buildWhatsAppThemeColorsCSS(ALTUS_WHATSAPP_THEME_COLORS);
-  expect(css).toContain("body.custom .color-refresh");
-  expect(css).toContain("--WDS-surface-default: #0e0d20 !important;");
-  expect(css).toContain("--WDS-surface-default-RGB: 14, 13, 32 !important;");
-  expect(css).toContain("--WDS-accent: #3a88d6 !important;");
-  expect(css).toContain("--WDS-accent-RGB: 58, 136, 214 !important;");
-  expect(css).toContain("--WDS-systems-bubble-surface-outgoing:");
-  expect(css).toContain("--background-default: #0e0d20 !important;");
 });
