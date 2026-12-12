@@ -1,4 +1,4 @@
-import { getLuminance } from "color2k";
+import { getLuminance, mix, toHex } from "color2k";
 
 export const BUILT_IN_APP_THEME_IDS = ["altus", "dark", "light"] as const;
 export type BuiltInAppThemeId = (typeof BUILT_IN_APP_THEME_IDS)[number];
@@ -63,59 +63,15 @@ export function getAppThemeDefinition(
   return APP_THEMES.find((theme) => theme.id === id) ?? APP_THEMES[0];
 }
 
-function parseHexColor(hex: string): [number, number, number] | null {
-  const cleaned = hex.trim().replace(/^#/, "");
-  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
-    return [
-      parseInt(cleaned[0] + cleaned[0], 16),
-      parseInt(cleaned[1] + cleaned[1], 16),
-      parseInt(cleaned[2] + cleaned[2], 16),
-    ];
-  }
-  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
-    return [
-      parseInt(cleaned.slice(0, 2), 16),
-      parseInt(cleaned.slice(2, 4), 16),
-      parseInt(cleaned.slice(4, 6), 16),
-    ];
-  }
-  return null;
-}
-
-function toHexColor([r, g, b]: [number, number, number]): string {
-  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
-  return (
-    "#" +
-    [clamp(r), clamp(g), clamp(b)]
-      .map((n) => n.toString(16).padStart(2, "0"))
-      .join("")
-  );
-}
-
 function mixHex(base: string, target: string, weight: number): string {
-  const c1 = parseHexColor(base);
-  const c2 = parseHexColor(target);
-  if (!c1 || !c2) return base;
-  return toHexColor([
-    c1[0] * (1 - weight) + c2[0] * weight,
-    c1[1] * (1 - weight) + c2[1] * weight,
-    c1[2] * (1 - weight) + c2[2] * weight,
-  ]);
-}
-
-function relativeLuminance(hex: string): number {
-  const rgb = parseHexColor(hex);
-  if (!rgb) return 0;
-  const [r, g, b] = rgb.map((v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return toHex(mix(base, target, weight));
 }
 
 export function normalizeHexColor(hex: string): string | null {
-  const rgb = parseHexColor(hex);
-  return rgb ? toHexColor(rgb) : null;
+  const cleaned = hex.trim().replace(/^#/, "");
+  // Preserve support for hashless hex without accepting new color formats.
+  if (!/^(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(cleaned)) return null;
+  return toHex(`#${cleaned}`);
 }
 
 export function getReadableForeground(
@@ -123,12 +79,10 @@ export function getReadableForeground(
 ): "#ffffff" | "#1b173e" | null {
   if (!backgroundColor || !backgroundColor.trim()) return null;
   const trimmed = backgroundColor.trim();
-  const normalizedHex = normalizeHexColor(trimmed);
-  if (normalizedHex) {
-    return relativeLuminance(normalizedHex) >= 0.204 ? "#1b173e" : "#ffffff";
-  }
   try {
-    return getLuminance(trimmed) >= 0.204 ? "#1b173e" : "#ffffff";
+    return getLuminance(normalizeHexColor(trimmed) ?? trimmed) >= 0.204
+      ? "#1b173e"
+      : "#ffffff";
   } catch {
     return null;
   }
@@ -140,7 +94,7 @@ export function deriveAppThemeVariables(
   const bg = normalizeHexColor(colors.bg) ?? "#0c0b1d";
   const fg = normalizeHexColor(colors.fg) ?? "#ffffff";
   const ac = normalizeHexColor(colors.ac) ?? "#0365db";
-  const isLight = relativeLuminance(bg) >= 0.25;
+  const isLight = getLuminance(bg) >= 0.25;
 
   if (isLight) {
     return {

@@ -87,6 +87,8 @@ it("normalizes hashless, shorthand, and whitespace hex inputs into canonical #rr
   expect(normalizeHexColor(" #AbC ")).toBe("#aabbcc");
   expect(normalizeHexColor("fff")).toBe("#ffffff");
   expect(normalizeHexColor("not-a-color")).toBeNull();
+  expect(normalizeHexColor("red")).toBeNull();
+  expect(normalizeHexColor("#abcd")).toBeNull();
 
   const hashlessVars = deriveAppThemeVariables({
     bg: "0c0b1d",
@@ -128,4 +130,16 @@ it("chooses a readable foreground color for dark and light custom backgrounds", 
   expect(getReadableForeground("rgb(255, 255, 200)")).toBe("#1b173e");
   expect(getReadableForeground(null)).toBeNull();
   expect(getReadableForeground("")).toBeNull();
+});
+
+it("derives dark and light app surfaces and accent shades", () => {
+  const dark = deriveAppThemeVariables({ bg: "#101010", fg: "#ffffff", ac: "#0000ff" });
+  expect(dark["--color-altus-700"]).toBe("#282828");
+  expect(dark["--color-altus-950"]).toBe("#0c0c0c");
+  expect(dark["--color-brand-400"]).toBe("#4040ff");
+
+  const light = deriveAppThemeVariables({ bg: "#eeeeee", fg: "#111111", ac: "#0000ff" });
+  expect(light["--color-altus-700"]).toBe("#e0e0e0");
+  expect(light["--color-altus-800"]).toBe("#fafafa");
+  expect(light["--color-brand-200"]).toBe("#0000ff");
 });
