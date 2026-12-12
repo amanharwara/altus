@@ -30,6 +30,8 @@ it("exposes the preload path and forwards store requests with the correct argume
   const themes = exposed("electronThemeStore") as Window["electronThemeStore"];
   await themes.setThemes([]);
   expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("theme-store-set", "themes", []);
+  await themes.setAppThemes([]);
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("theme-store-set", "appThemes", []);
   const scripts = exposed("electronScriptStore") as Window["electronScriptStore"];
   await scripts.getStore();
   expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("script-store-get");
@@ -67,6 +69,8 @@ it.each([
   ["onMessageCount", "message-count", { tabId: "first", messageCount: 3 }],
   ["onNotificationClick", "notification-click", "tab-1"],
   ["onRunScript", "run-script", "script-1"],
+  ["onAppThemeChanged", "app-theme-changed", "dark"],
+  ["onTranslucentUIChanged", "translucent-ui-changed", false],
 ] as const)("%s strips the Electron event and cleans up its wrapper", (name, channel, payload) => {
   const handlers = exposed("electronIPCHandlers") as Window["electronIPCHandlers"];
   const callback = vi.fn();

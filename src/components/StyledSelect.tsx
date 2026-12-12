@@ -23,7 +23,7 @@ function StyledSelect<Option>(props: Props<Option>) {
       itemComponent={(itemProps) => (
         <Select.Item
           item={itemProps.item}
-          class="flex items-center justify-between outline-hidden border border-transparent focus:border-zinc-500 focus:bg-zinc-800/50 rounded py-1.5 px-2 ui-selected:bg-zinc-800"
+          class="flex items-center justify-between outline-hidden border border-transparent focus:border-brand-400 focus:bg-altus-600/70 rounded py-1.5 px-2 ui-selected:bg-brand-600/35"
         >
           <Select.ItemLabel>
             {props.itemLabelRender(itemProps.item)}
@@ -39,7 +39,7 @@ function StyledSelect<Option>(props: Props<Option>) {
       </Select.Label>
       <Select.Trigger
         class={twMerge(
-          "flex items-center justify-between text-sm text-left py-1.5 px-2.5 bg-zinc-700/50 border rounded border-zinc-600 outline-hidden focus:border-zinc-300",
+          "flex items-center justify-between text-sm text-left py-1.5 px-2.5 bg-altus-700/70 border rounded border-altus-500 outline-hidden focus:border-brand-400",
           props.triggerClass
         )}
         aria-label={props.triggerAriaLabel}
@@ -50,7 +50,7 @@ function StyledSelect<Option>(props: Props<Option>) {
         </Select.Icon>
       </Select.Trigger>
       <Select.Portal>
-        <Select.Content class="z-50 text-sm text-left py-1 px-1 bg-zinc-700 border rounded border-zinc-600 text-white">
+        <Select.Content class="z-50 text-sm text-left py-1 px-1 surface-translucent-elevated border rounded border-altus-500 text-altus-fg shadow-lg">
           <Select.Listbox class="space-y-0.5" />
         </Select.Content>
       </Select.Portal>

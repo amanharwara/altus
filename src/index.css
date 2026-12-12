@@ -5,18 +5,73 @@
 @custom-variant ui-selected (&[data-selected]);
 @custom-variant ui-expanded (&[data-expanded]);
 
-/* Preserve the app's existing dark palette through the v4 color-space change. */
+/* Default App Theme ("altus") derived from the Altus logo (icon.png):
+ * - Deep midnight indigo-navy surfaces
+ * - Primary royal blue accent (#0365db) and sky-blue highlight (#3a88d6)
+ * - Crisp white foreground (#ffffff)
+ */
 @theme {
-  --color-zinc-100: #f4f4f5;
-  --color-zinc-300: #d4d4d8;
-  --color-zinc-500: #71717a;
-  --color-zinc-600: #52525b;
-  --color-zinc-700: #3f3f46;
-  --color-zinc-800: #27272a;
-  --color-zinc-900: #18181b;
-  --color-neutral-900: #171717;
-  --color-blue-500: #3b82f6;
+  --color-altus-fg: #ffffff;
+  --color-altus-100: #eef1fa;
+  --color-altus-200: #d2d7ee;
+  --color-altus-300: #adb3d4;
+  --color-altus-400: #8489b0;
+  --color-altus-500: #31305c;
+  --color-altus-600: #232245;
+  --color-altus-700: #191834;
+  --color-altus-800: #121126;
+  --color-altus-900: #0c0b1d;
+  --color-altus-950: #080714;
+
+  --color-brand-200: #aacbec;
+  --color-brand-300: #6eaef0;
+  --color-brand-400: #3a88d6;
+  --color-brand-500: #1270e3;
+  --color-brand-600: #0365db;
+
   --color-red-600: #dc2626;
+}
+
+/* Classic Dark App Theme */
+:root[data-app-theme="dark"] {
+  --color-altus-fg: #ffffff;
+  --color-altus-100: #f4f4f5;
+  --color-altus-200: #e4e4e7;
+  --color-altus-300: #d4d4d8;
+  --color-altus-400: #a1a1aa;
+  --color-altus-500: #52525b;
+  --color-altus-600: #3f3f46;
+  --color-altus-700: #2f2f35;
+  --color-altus-800: #27272a;
+  --color-altus-900: #18181b;
+  --color-altus-950: #171717;
+
+  --color-brand-200: #bfdbfe;
+  --color-brand-300: #93c5fd;
+  --color-brand-400: #60a5fa;
+  --color-brand-500: #3b82f6;
+  --color-brand-600: #2563eb;
+}
+
+/* Light App Theme */
+:root[data-app-theme="light"] {
+  --color-altus-fg: #1b173e;
+  --color-altus-100: #1e293b;
+  --color-altus-200: #334155;
+  --color-altus-300: #475569;
+  --color-altus-400: #64748b;
+  --color-altus-500: #cbd5e1;
+  --color-altus-600: #dbe2ec;
+  --color-altus-700: #e8edf5;
+  --color-altus-800: #ffffff;
+  --color-altus-900: #f1f5f9;
+  --color-altus-950: #e2e8f0;
+
+  --color-brand-200: #0365db;
+  --color-brand-300: #1270e3;
+  --color-brand-400: #3a88d6;
+  --color-brand-500: #1270e3;
+  --color-brand-600: #0365db;
 }
 
 html,
@@ -25,7 +80,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  @apply bg-neutral-900;
+  @apply bg-altus-950;
 }
 
 ::-webkit-scrollbar {
@@ -36,18 +91,18 @@ body,
   border-left: 10px solid rgba(0, 0, 0, 0);
   border-right: 0px solid rgba(0, 0, 0, 0);
   background-clip: padding-box;
-  @apply bg-neutral-900;
+  @apply bg-altus-950;
 }
 
 ::-webkit-scrollbar-thumb {
   border-left: 10px solid rgba(0, 0, 0, 0);
   border-right: 0px solid rgba(0, 0, 0, 0);
   background-clip: padding-box;
-  @apply bg-zinc-700;
+  @apply bg-altus-700;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-zinc-600;
+  @apply bg-altus-600;
 }
 
 .tabs-list::-webkit-scrollbar {
@@ -59,9 +114,29 @@ body,
 }
 
 .tabs-list::-webkit-scrollbar-thumb {
-  @apply bg-zinc-600/50 rounded-none;
+  @apply bg-altus-500/60 rounded-none;
 }
 
 .tabs-list::-webkit-scrollbar-thumb:hover {
-  @apply bg-zinc-600;
+  @apply bg-brand-400;
+}
+
+.surface-translucent {
+  background-color: color-mix(in oklab, var(--color-altus-800) 85%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.surface-translucent-elevated {
+  background-color: color-mix(in oklab, var(--color-altus-700) 85%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+:root[data-translucent-ui="false"] .surface-translucent {
+  background-color: var(--color-altus-800);
+  backdrop-filter: none;
+}
+
+:root[data-translucent-ui="false"] .surface-translucent-elevated {
+  background-color: var(--color-altus-700);
+  backdrop-filter: none;
 }

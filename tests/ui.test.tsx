@@ -94,7 +94,187 @@ it("creates a CSS theme through the theme manager and confirms deletion", async 
   expect(screen.getByText("My theme")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "deleteTheme" }));
   expect(screen.queryByText("My theme")).not.toBeInTheDocument();
-  expect(themeStore.themes.map(t => t.id)).toEqual(["default", "dark"]);
+  expect(themeStore.themes.map(t => t.id)).toEqual(["default", "dark", "altus"]);
+});
+
+it("switches app themes from Theme Manager and syncs the document attribute", async () => {
+  const { default: App } = await import("../src/App");
+  render(() => <App />);
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+
+  bridge.emit("onOpenThemeManager");
+  await screen.findByRole("dialog", { name: "Theme Manager" });
+  await userEvent.click(screen.getByRole("tab", { name: "appThemes" }));
+
+  const lightOption = screen.getByRole("radio", { name: /appThemeLight/ });
+  await userEvent.click(lightOption);
+  expect(lightOption).toHaveAttribute("aria-checked", "true");
+  expect(window.electronSettingsStore.setSetting).toHaveBeenCalledWith("appTheme", "light");
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("light"));
+
+  bridge.emit("onAppThemeChanged", "dark");
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("dark"));
+
+  expect(document.documentElement.dataset.translucentUi).toBe("true");
+  const translucentSwitch = screen.getByRole("switch", { name: /translucentUI/ });
+  expect(translucentSwitch).toBeChecked();
+  await userEvent.click(translucentSwitch);
+  expect(translucentSwitch).not.toBeChecked();
+  expect(window.electronSettingsStore.setSetting).toHaveBeenCalledWith("translucentUI", false);
+  await waitFor(() => expect(document.documentElement.dataset.translucentUi).toBe("false"));
+
+  bridge.emit("onTranslucentUIChanged", true);
+  await waitFor(() => expect(document.documentElement.dataset.translucentUi).toBe("true"));
+});
+
+it("creates, applies, and deletes a custom app theme from Theme Manager", async () => {
+  const { default: App } = await import("../src/App");
+  const { themeStore } = await import("../src/stores/themes/solid");
+  render(() => <App />);
+
+  bridge.emit("onOpenThemeManager");
+  await screen.findByRole("dialog", { name: "Theme Manager" });
+  await userEvent.click(screen.getByRole("tab", { name: "appThemes" }));
+  await userEvent.click(screen.getByRole("button", { name: "addAppTheme" }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Theme Manager" })).not.toBeInTheDocument());
+  expect(screen.getByRole("dialog", { name: "addAppTheme" })).toBeInTheDocument();
+  await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Ocean");
+  await userEvent.click(screen.getByRole("button", { name: "addAppTheme" }));
+
+  await screen.findByRole("dialog", { name: "Theme Manager" });
+  expect(themeStore.appThemes).toHaveLength(1);
+  expect(themeStore.appThemes?.[0]).toMatchObject({ name: "Ocean" });
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("custom"));
+  expect(document.getElementById("altus-app-theme-style")?.textContent).toContain("--color-altus-900:");
+
+  vi.spyOn(window, "confirm").mockReturnValueOnce(true);
+  await userEvent.click(screen.getByRole("button", { name: "deleteAppTheme" }));
+  expect(themeStore.appThemes).toHaveLength(0);
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+  expect(document.getElementById("altus-app-theme-style")).toBeNull();
+});
+
+it("applies live preview in the app theme editor and restores the active theme when toggled off or closed", async () => {
+  const { default: App } = await import("../src/App");
+  render(() => <App />);
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+
+  bridge.emit("onOpenThemeManager");
+  await screen.findByRole("dialog", { name: "Theme Manager" });
+  await userEvent.click(screen.getByRole("tab", { name: "appThemes" }));
+  await userEvent.click(screen.getByRole("button", { name: "addAppTheme" }));
+
+  await screen.findByRole("dialog", { name: "addAppTheme" });
+  const livePreviewSwitch = screen.getByRole("switch", { name: /livePreviewToggle/ });
+  expect(livePreviewSwitch).not.toBeChecked();
+  expect(document.documentElement.dataset.appTheme).toBe("altus");
+
+  await userEvent.click(livePreviewSwitch);
+  expect(livePreviewSwitch).toBeChecked();
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("custom"));
+  expect(document.getElementById("altus-app-theme-style")?.textContent).toContain("--color-altus-900: #0c0b1d;");
+
+  const bgInput = screen.getByRole("textbox", { name: "bgColor" });
+  fireEvent.input(bgInput, { target: { value: "#112233" } });
+  await waitFor(() =>
+    expect(document.getElementById("altus-app-theme-style")?.textContent).toContain("--color-altus-900: #112233;")
+  );
+
+  await userEvent.click(livePreviewSwitch);
+  expect(livePreviewSwitch).not.toBeChecked();
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+  expect(document.getElementById("altus-app-theme-style")).toBeNull();
+
+  await userEvent.click(livePreviewSwitch);
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("custom"));
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+  expect(document.getElementById("altus-app-theme-style")).toBeNull();
+});
+
+it("syncs app theme with OS color scheme when System is selected", async () => {
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  const mediaQuery = {
+    matches: true,
+    media: "(prefers-color-scheme: dark)",
+    addEventListener: vi.fn((_event: string, listener: (e: MediaQueryListEvent) => void) => {
+      listeners.add(listener);
+    }),
+    removeEventListener: vi.fn((_event: string, listener: (e: MediaQueryListEvent) => void) => {
+      listeners.delete(listener);
+    }),
+  };
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: vi.fn(() => mediaQuery),
+  });
+
+  const { default: App } = await import("../src/App");
+  render(() => <App />);
+
+  bridge.emit("onOpenThemeManager");
+  await screen.findByRole("dialog", { name: "Theme Manager" });
+  await userEvent.click(screen.getByRole("tab", { name: "appThemes" }));
+  await userEvent.click(screen.getByRole("radio", { name: /appThemeSystem/ }));
+
+  expect(window.electronSettingsStore.setSetting).toHaveBeenCalledWith("appTheme", "system");
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+
+  mediaQuery.matches = false;
+  for (const listener of listeners) {
+    listener({ matches: false } as MediaQueryListEvent);
+  }
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("light"));
+
+  mediaQuery.matches = true;
+  for (const listener of listeners) {
+    listener({ matches: true } as MediaQueryListEvent);
+  }
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("altus"));
+
+  const darkThemeSelect = screen.getByRole("button", { name: /systemDarkAppTheme/ });
+  await userEvent.click(darkThemeSelect);
+  await userEvent.click(await screen.findByRole("option", { name: "appThemeDark" }));
+  expect(window.electronSettingsStore.setSetting).toHaveBeenCalledWith("systemDarkAppTheme", "dark");
+  await waitFor(() => expect(document.documentElement.dataset.appTheme).toBe("dark"));
+});
+
+it("uses readable foreground colors for custom-colored tabs while keeping default tabs theme-aware", async () => {
+  const { getDefaultSettings } = await import("../src/stores/settings/common");
+  const { getDefaultTab } = await import("../src/stores/tabs/common");
+  const settings = getDefaultSettings();
+  settings.appTheme.value = "light";
+  vi.mocked(window.electronSettingsStore.getStore).mockResolvedValue(settings);
+
+  const darkTab = getDefaultTab();
+  darkTab.name = "Dark Custom";
+  darkTab.config.color = "#18181b";
+  const lightTab = getDefaultTab();
+  lightTab.name = "Light Custom";
+  lightTab.config.color = "#f8fafc";
+  const defaultTab = getDefaultTab();
+  defaultTab.name = "Theme Default";
+  defaultTab.config.color = null;
+
+  vi.mocked(window.electronTabStore.getStore).mockResolvedValue({
+    tabs: [darkTab, lightTab, defaultTab],
+    selectedTabId: darkTab.id,
+    previouslyClosedTab: null,
+  });
+
+  const { default: TabsList } = await import("../src/components/TabsList");
+  render(() => <TabsList />);
+
+  const darkTabEl = await screen.findByRole("tab", { name: /Dark Custom/ });
+  const lightTabEl = screen.getByRole("tab", { name: /Light Custom/ });
+  const defaultTabEl = screen.getByRole("tab", { name: /Theme Default/ });
+
+  expect(darkTabEl).toHaveStyle({ background: "#18181b", color: "rgb(255, 255, 255)" });
+  expect(lightTabEl).toHaveStyle({ background: "#f8fafc", color: "rgb(27, 23, 62)" });
+  expect(defaultTabEl.style.background).toBe("");
+  expect(defaultTabEl.style.color).toBe("");
 });
 
 it("renders the custom titlebar icon cleanly and closes open menus on webview click or focus", async () => {
