@@ -29,6 +29,7 @@ vi.mock("electron", async () => {
     setAutoHideMenuBar = vi.fn();
     setMenuBarVisibility = vi.fn();
     setOverlayIcon = vi.fn();
+    setBackgroundColor = vi.fn();
   }
   class Tray extends EventEmitter {
     static instances: Tray[] = [];
@@ -62,6 +63,7 @@ vi.mock("electron", async () => {
       ),
     },
     dialog: { showOpenDialog: vi.fn() },
+    nativeTheme: Object.assign(new EventEmitter(), { shouldUseDarkColors: true }),
     clipboard: {}, MenuItem: {}, session: {}, shell: {},
   };
 });

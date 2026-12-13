@@ -1,5 +1,6 @@
 import {
   type Component,
+  onCleanup,
   onMount,
   createEffect,
   createMemo,
@@ -69,23 +70,29 @@ const WebView: Component<{ tab: Tab }> = (props) => {
       return;
     }
 
-    webview.addEventListener("did-stop-loading", () => {
+    const handleDidStopLoading = () => {
       setDidStopLoading(false);
       setDidStopLoading(true);
-    });
+    };
 
-    webview.addEventListener("focus", () => {
-      const anyOpenTitlebarMenu = document.querySelector(
-        "[data-custom-titlebar-menu] > [data-expanded]"
-      );
-      if (!anyOpenTitlebarMenu) return;
-      anyOpenTitlebarMenu.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Enter",
-          bubbles: true,
-          cancelable: true,
-        })
-      );
+    const closeTitlebarMenu = () => {
+      window.dispatchEvent(new CustomEvent("altus-close-titlebar-menu"));
+    };
+
+    const handleIpcMessage = (event: Electron.IpcMessageEvent) => {
+      if (event.channel === "webview-pointerdown") {
+        closeTitlebarMenu();
+      }
+    };
+
+    webview.addEventListener("did-stop-loading", handleDidStopLoading);
+    webview.addEventListener("focus", closeTitlebarMenu);
+    webview.addEventListener("ipc-message", handleIpcMessage);
+
+    onCleanup(() => {
+      webview.removeEventListener("did-stop-loading", handleDidStopLoading);
+      webview.removeEventListener("focus", closeTitlebarMenu);
+      webview.removeEventListener("ipc-message", handleIpcMessage);
     });
   });
 

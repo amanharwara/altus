@@ -52,4 +52,11 @@ export function setSettingValue<Key extends SettingKey>(
     });
 }
 
+export function syncSettingFromMain<Key extends SettingKey>(
+  key: Key,
+  value: SettingValue[Key]
+) {
+  updateSettingsStore((prev) => ({ ...prev, [key]: { value } }));
+}
+
 export { settingsStore };
