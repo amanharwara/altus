@@ -78,6 +78,7 @@ it("requires confirmation in the Danger Zone before resetting Altus and surfaces
     return <SettingsDialog isOpen={open} setIsOpen={setOpen} />;
   });
 
+  await userEvent.click(await screen.findByRole("tab", { name: "storageAndReset" }));
   const resetButton = await screen.findByRole("button", { name: "resetAltus" });
   expect(screen.getByText("dangerZone")).toBeInTheDocument();
 
@@ -123,6 +124,9 @@ it("displays storage stats with per-tab breakdown and clears cache without reset
     const [open, setOpen] = createSignal(true);
     return <SettingsDialog isOpen={open} setIsOpen={setOpen} />;
   });
+
+  expect(window.getStorageStats).not.toHaveBeenCalled();
+  await userEvent.click(await screen.findByRole("tab", { name: "storageAndReset" }));
 
   expect(await screen.findByText("15.0 MB")).toBeInTheDocument();
   expect(screen.getByText("10.0 MB")).toBeInTheDocument();

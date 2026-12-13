@@ -194,6 +194,7 @@
   "builtInTheme": "Built-in",
   "livePreview": "Preview",
   "livePreviewToggle": "Live preview",
+  "storageAndReset": "Storage & Reset",
   "storage": "Storage",
   "refreshStorage": "Refresh",
   "calculatingStorage": "Calculating storage usage...",

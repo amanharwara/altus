@@ -25,9 +25,9 @@ const SettingsDialog: Component<{
   setIsOpen: Setter<boolean>;
 }> = (props) => {
   const { t } = useContext(I18NContext);
-  const [activePage, setActivePage] = createSignal<"general" | "keybindings">(
-    "general"
-  );
+  const [activePage, setActivePage] = createSignal<
+    "general" | "keybindings" | "storage"
+  >("general");
   const [isRecordingShortcut, setIsRecordingShortcut] = createSignal(false);
   const [showResetConfirm, setShowResetConfirm] = createSignal(false);
   const [isResetting, setIsResetting] = createSignal(false);
@@ -61,7 +61,7 @@ const SettingsDialog: Component<{
   };
 
   createEffect(() => {
-    if (props.isOpen()) {
+    if (props.isOpen() && activePage() === "storage") {
       void loadStorageStats();
     }
   });
@@ -160,7 +160,7 @@ const SettingsDialog: Component<{
                 value={activePage()}
                 onChange={(value) => {
                   setIsRecordingShortcut(false);
-                  setActivePage(value as "general" | "keybindings");
+                  setActivePage(value as "general" | "keybindings" | "storage");
                 }}
                 class="flex flex-col min-h-0 grow overflow-hidden"
               >
@@ -176,6 +176,12 @@ const SettingsDialog: Component<{
                     class="px-3 py-1.5 text-sm rounded outline-hidden text-altus-300 hover:bg-altus-700/70 hover:text-altus-fg ui-selected:bg-brand-600 ui-selected:text-white ui-selected:font-medium focus-visible:ring-1 focus-visible:ring-brand-400"
                   >
                     {t("keyboardShortcuts")}
+                  </Tabs.Trigger>
+                  <Tabs.Trigger
+                    value="storage"
+                    class="px-3 py-1.5 text-sm rounded outline-hidden text-altus-300 hover:bg-altus-700/70 hover:text-altus-fg ui-selected:bg-brand-600 ui-selected:text-white ui-selected:font-medium focus-visible:ring-1 focus-visible:ring-brand-400"
+                  >
+                    {t("storageAndReset")}
                   </Tabs.Trigger>
                 </Tabs.List>
                 <Tabs.Content
@@ -558,137 +564,6 @@ const SettingsDialog: Component<{
                   />
                 </TextField.Root>
               </div>
-              <section
-                aria-labelledby="settings-storage-heading"
-                class="mt-4 pt-4 border-t border-altus-600"
-              >
-                <div class="flex items-center justify-between mb-2">
-                  <h3
-                    id="settings-storage-heading"
-                    class="text-xs font-semibold text-altus-300 uppercase tracking-wider"
-                  >
-                    {t("storage")}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => void loadStorageStats()}
-                    disabled={isLoadingStorage() || isClearingCache()}
-                    class="px-2 py-0.5 text-xs font-medium text-altus-300 hover:text-altus-fg bg-altus-700/70 hover:bg-altus-600 rounded outline-hidden border border-transparent focus:border-brand-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {t("refreshStorage")}
-                  </button>
-                </div>
-                <div class="rounded border border-altus-500 bg-altus-800/40 p-3 flex flex-col gap-3">
-                  <Show
-                    when={storageStats()}
-                    fallback={
-                      <div class="text-sm text-altus-300">
-                        {isLoadingStorage()
-                          ? t("calculatingStorage")
-                          : storageError() ?? t("calculatingStorage")}
-                      </div>
-                    }
-                  >
-                    {(stats) => (
-                      <div class="flex flex-col gap-2 text-sm">
-                        <div class="flex items-center justify-between font-semibold text-altus-fg">
-                          <span>{t("storageTotal")}</span>
-                          <span class="tabular-nums">
-                            {formatBytes(stats().totalBytes)}
-                          </span>
-                        </div>
-                        <div class="flex flex-col gap-1.5 text-altus-300 border-t border-altus-600 pt-2">
-                          <div class="flex items-center justify-between">
-                            <span>{t("storageSessions")}</span>
-                            <span class="tabular-nums text-altus-fg">
-                              {formatBytes(stats().sessionsBytes)}
-                            </span>
-                          </div>
-                          <Show when={stats().tabs.length > 0}>
-                            <div class="flex flex-col gap-1 pl-3 border-l border-altus-600 text-xs text-altus-300">
-                              <For each={stats().tabs}>
-                                {(tab) => (
-                                  <div class="flex items-center justify-between gap-2">
-                                    <span class="truncate">{tab.name}</span>
-                                    <span class="tabular-nums shrink-0">
-                                      {formatBytes(tab.bytes)}
-                                    </span>
-                                  </div>
-                                )}
-                              </For>
-                            </div>
-                          </Show>
-                          <div class="flex items-center justify-between">
-                            <span>{t("storageCache")}</span>
-                            <span class="tabular-nums text-altus-fg">
-                              {formatBytes(stats().cacheBytes)}
-                            </span>
-                          </div>
-                          <div class="flex items-center justify-between">
-                            <span>{t("storageAppData")}</span>
-                            <span class="tabular-nums text-altus-fg">
-                              {formatBytes(stats().appDataBytes)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </Show>
-                  <Show when={storageError() && storageStats()}>
-                    <p role="alert" class="text-xs text-red-500">
-                      {storageError()}
-                    </p>
-                  </Show>
-                  <div class="flex items-center justify-between gap-4 border-t border-altus-600 pt-2.5">
-                    <div class="flex flex-col gap-0.5">
-                      <div class="font-semibold text-sm text-altus-fg">
-                        {t("clearCache")}
-                      </div>
-                      <div class="text-altus-300 max-w-[36ch] leading-snug text-xs">
-                        {t("clearCacheDescription")}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleClearCache}
-                      disabled={isClearingCache() || isResetting()}
-                      class="shrink-0 px-3 py-1.5 text-sm font-medium text-altus-fg bg-altus-700/70 hover:bg-altus-600 rounded outline-hidden border border-altus-500 focus:border-brand-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {isClearingCache() ? t("clearingCache") : t("clearCache")}
-                    </button>
-                  </div>
-                </div>
-              </section>
-              <section
-                aria-labelledby="settings-danger-zone-heading"
-                class="mt-4 pt-4 pb-2 border-t border-altus-600"
-              >
-                <h3
-                  id="settings-danger-zone-heading"
-                  class="text-xs font-semibold text-red-500 uppercase tracking-wider mb-2"
-                >
-                  {t("dangerZone")}
-                </h3>
-                <div class="rounded border border-red-500/40 bg-red-500/10 p-3 flex items-center justify-between gap-4">
-                  <div class="flex flex-col gap-1">
-                    <div class="font-semibold text-altus-fg">{t("resetAltus")}</div>
-                    <div class="text-altus-300 max-w-[36ch] leading-snug text-sm">
-                      {t("resetAltusDescription")}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setResetError(null);
-                      setShowResetConfirm(true);
-                    }}
-                    disabled={isResetting()}
-                    class="shrink-0 px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded outline-hidden border border-transparent focus:border-red-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {t("resetAltus")}
-                  </button>
-                </div>
-              </section>
                 </Tabs.Content>
                 <Tabs.Content
                   value="keybindings"
@@ -697,6 +572,142 @@ const SettingsDialog: Component<{
                   <KeyboardShortcutsSettings
                     onRecordingChange={setIsRecordingShortcut}
                   />
+                </Tabs.Content>
+                <Tabs.Content
+                  value="storage"
+                  class="overflow-y-auto min-h-0 grow pr-1"
+                >
+                  <section
+                    aria-labelledby="settings-storage-heading"
+                    class="pt-1"
+                  >
+                    <div class="flex items-center justify-between mb-2">
+                      <h3
+                        id="settings-storage-heading"
+                        class="text-xs font-semibold text-altus-300 uppercase tracking-wider"
+                      >
+                        {t("storage")}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => void loadStorageStats()}
+                        disabled={isLoadingStorage() || isClearingCache()}
+                        class="px-2 py-0.5 text-xs font-medium text-altus-300 hover:text-altus-fg bg-altus-700/70 hover:bg-altus-600 rounded outline-hidden border border-transparent focus:border-brand-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {t("refreshStorage")}
+                      </button>
+                    </div>
+                    <div class="rounded border border-altus-500 bg-altus-800/40 p-3 flex flex-col gap-3">
+                      <Show
+                        when={storageStats()}
+                        fallback={
+                          <div class="text-sm text-altus-300">
+                            {isLoadingStorage()
+                              ? t("calculatingStorage")
+                              : storageError() ?? t("calculatingStorage")}
+                          </div>
+                        }
+                      >
+                        {(stats) => (
+                          <div class="flex flex-col gap-2 text-sm">
+                            <div class="flex items-center justify-between font-semibold text-altus-fg">
+                              <span>{t("storageTotal")}</span>
+                              <span class="tabular-nums">
+                                {formatBytes(stats().totalBytes)}
+                              </span>
+                            </div>
+                            <div class="flex flex-col gap-1.5 text-altus-300 border-t border-altus-600 pt-2">
+                              <div class="flex items-center justify-between">
+                                <span>{t("storageSessions")}</span>
+                                <span class="tabular-nums text-altus-fg">
+                                  {formatBytes(stats().sessionsBytes)}
+                                </span>
+                              </div>
+                              <Show when={stats().tabs.length > 0}>
+                                <div class="flex flex-col gap-1 pl-3 border-l border-altus-600 text-xs text-altus-300">
+                                  <For each={stats().tabs}>
+                                    {(tab) => (
+                                      <div class="flex items-center justify-between gap-2">
+                                        <span class="truncate">{tab.name}</span>
+                                        <span class="tabular-nums shrink-0">
+                                          {formatBytes(tab.bytes)}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </For>
+                                </div>
+                              </Show>
+                              <div class="flex items-center justify-between">
+                                <span>{t("storageCache")}</span>
+                                <span class="tabular-nums text-altus-fg">
+                                  {formatBytes(stats().cacheBytes)}
+                                </span>
+                              </div>
+                              <div class="flex items-center justify-between">
+                                <span>{t("storageAppData")}</span>
+                                <span class="tabular-nums text-altus-fg">
+                                  {formatBytes(stats().appDataBytes)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </Show>
+                      <Show when={storageError() && storageStats()}>
+                        <p role="alert" class="text-xs text-red-500">
+                          {storageError()}
+                        </p>
+                      </Show>
+                      <div class="flex items-center justify-between gap-4 border-t border-altus-600 pt-2.5">
+                        <div class="flex flex-col gap-0.5">
+                          <div class="font-semibold text-sm text-altus-fg">
+                            {t("clearCache")}
+                          </div>
+                          <div class="text-altus-300 max-w-[36ch] leading-snug text-xs">
+                            {t("clearCacheDescription")}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleClearCache}
+                          disabled={isClearingCache() || isResetting()}
+                          class="shrink-0 px-3 py-1.5 text-sm font-medium text-altus-fg bg-altus-700/70 hover:bg-altus-600 rounded outline-hidden border border-altus-500 focus:border-brand-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {isClearingCache() ? t("clearingCache") : t("clearCache")}
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                  <section
+                    aria-labelledby="settings-danger-zone-heading"
+                    class="mt-4 pt-4 pb-2 border-t border-altus-600"
+                  >
+                    <h3
+                      id="settings-danger-zone-heading"
+                      class="text-xs font-semibold text-red-500 uppercase tracking-wider mb-2"
+                    >
+                      {t("dangerZone")}
+                    </h3>
+                    <div class="rounded border border-red-500/40 bg-red-500/10 p-3 flex items-center justify-between gap-4">
+                      <div class="flex flex-col gap-1">
+                        <div class="font-semibold text-altus-fg">{t("resetAltus")}</div>
+                        <div class="text-altus-300 max-w-[36ch] leading-snug text-sm">
+                          {t("resetAltusDescription")}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetError(null);
+                          setShowResetConfirm(true);
+                        }}
+                        disabled={isResetting()}
+                        class="shrink-0 px-3 py-1.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded outline-hidden border border-transparent focus:border-red-300 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {t("resetAltus")}
+                      </button>
+                    </div>
+                  </section>
                 </Tabs.Content>
               </Tabs.Root>
             </Dialog.Description>
