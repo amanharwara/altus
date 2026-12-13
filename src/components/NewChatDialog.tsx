@@ -4,16 +4,27 @@ import { createSignal, useContext } from "solid-js";
 import { getActiveWebviewElement } from "../stores/tabs/solid";
 import { I18NContext } from "../i18n/solid";
 
+function buildNewChatUrl(phoneNumber: string): string | null {
+  const normalized = phoneNumber
+    .trim()
+    .replace(/^\+/, "")
+    .replace(/[\s\-().]+/g, "");
+  if (!normalized) return null;
+  const url = new URL("https://web.whatsapp.com/send/");
+  url.searchParams.set("phone", normalized);
+  return url.toString();
+}
+
 const NewChatDialog = (props: { close: () => void }) => {
   const { t } = useContext(I18NContext);
   const [phoneNumber, setPhoneNumber] = createSignal("");
 
   return (
     <Dialog.Portal>
-      <Dialog.Overlay class="fixed inset-0 z-50 bg-black/30" />
+      <Dialog.Overlay class="fixed inset-0 z-50 bg-black/40" />
       <div class="fixed inset-0 z-50 flex items-center justify-center">
         <Dialog.Content
-          class="z-50 bg-zinc-800 text-white border rounded border-zinc-600 min-w-[20rem] px-3.5 pt-3 pb-2 max-w-[min(calc(100vw_-_1rem),32rem)]"
+          class="z-50 surface-translucent text-altus-fg border rounded border-altus-500 shadow-xl min-w-[20rem] px-3.5 pt-3 pb-2 max-w-[min(calc(100vw_-_1rem),32rem)]"
           onPointerDownOutside={(event) => {
             if (
               (event.target as HTMLElement).closest(
@@ -28,18 +39,19 @@ const NewChatDialog = (props: { close: () => void }) => {
             <Dialog.Title class="font-semibold">
               {t("Start &New Chat").replace("&", "")}
             </Dialog.Title>
-            <Dialog.CloseButton class="p-1 bg-zinc-700/50 hover:bg-zinc-600 rounded outline-hidden border border-transparent focus:border-zinc-300">
+            <Dialog.CloseButton class="p-1 bg-altus-700/70 hover:bg-altus-600 rounded outline-hidden border border-transparent focus:border-brand-400">
               <CloseIcon class="w-4 h-4" />
             </Dialog.CloseButton>
           </div>
           <Dialog.Description class="pt-0.5 pb-2">
             <form
-              onSubmit={() => {
+              onSubmit={(event) => {
+                event.preventDefault();
+                const url = buildNewChatUrl(phoneNumber());
+                if (!url) return;
                 const activeWebview = getActiveWebviewElement();
                 if (!activeWebview) return;
-                const number = phoneNumber();
-                if (!number) return;
-                activeWebview.src = `https://web.whatsapp.com/send/?phone=${number}`;
+                activeWebview.src = url;
                 props.close();
               }}
             >
@@ -52,7 +64,7 @@ const NewChatDialog = (props: { close: () => void }) => {
                   {t("Phone number")}:
                 </TextField.Label>
                 <TextField.Input
-                  class="text-sm py-1.5 px-2.5 bg-zinc-700/50 border rounded border-zinc-600 outline-hidden focus:border-zinc-300"
+                  class="text-sm py-1.5 px-2.5 bg-altus-700/70 border rounded border-altus-500 outline-hidden focus:border-brand-400"
                   spellcheck={false}
                   ref={(element) => {
                     setTimeout(() => {
@@ -63,7 +75,7 @@ const NewChatDialog = (props: { close: () => void }) => {
               </TextField.Root>
               <button
                 type="submit"
-                class="mt-1 text-sm py-1.5 px-2.5 bg-zinc-700/50 border rounded border-zinc-600 outline-hidden focus:border-zinc-300 select-none hover:bg-zinc-700 focus:bg-zinc-700 active:bg-zinc-700/75"
+                class="mt-1 text-sm text-white py-1.5 px-2.5 bg-brand-600 border rounded border-brand-500 outline-hidden focus:border-brand-300 select-none hover:bg-brand-500 focus:bg-brand-500 active:bg-brand-600/85"
               >
                 {t("Start chat")}
               </button>

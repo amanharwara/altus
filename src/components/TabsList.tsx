@@ -20,6 +20,7 @@ import {
   tabStore,
 } from "../stores/tabs/solid";
 import { Tab, getDefaultTab } from "../stores/tabs/common";
+import { getReadableForeground } from "../stores/themes/common";
 import CloseIcon from "../icons/CloseIcon";
 import SettingsIcon from "../icons/SettingsIcon";
 import { ChevronRightIcon } from "../icons/ChevronRightIcon";
@@ -68,6 +69,18 @@ const TabComponent: Component<TabComponentProps> = (props) => {
   });
   const [isDragging, setIsDragging] = createSignal(false);
   const isSelected = () => props.tab.id === tabStore.selectedTabId;
+  const customTabColor = () => props.tab.config.color;
+  const customTabForeground = () => getReadableForeground(customTabColor());
+  const tabButtonHoverClass = () => {
+    const fg = customTabForeground();
+    if (fg === "#ffffff") {
+      return "hover:bg-white/15 group-data-[selected]:hover:bg-white/15";
+    }
+    if (fg === "#1b173e") {
+      return "hover:bg-black/15 group-data-[selected]:hover:bg-black/15";
+    }
+    return "hover:bg-altus-900/50 group-data-[selected]:hover:bg-altus-900/50";
+  };
   const manualScriptsForTab = createMemo(() =>
     scriptStore.scripts.filter((script) =>
       canManuallyRunScriptInTab(script, props.tab)
@@ -84,16 +97,19 @@ const TabComponent: Component<TabComponentProps> = (props) => {
         id={props.tab.id}
         aria-controls={`tabpanel-${props.tab.id}`}
         aria-selected={isSelected() ? "true" : "false"}
-        class="group flex min-h-9 shrink-0 items-center gap-1.5 bg-zinc-800 px-3 py-1.5 text-white text-sm leading-4 ui-selected:bg-zinc-700 hover:bg-zinc-600 select-none"
+        class="group flex min-h-9 shrink-0 items-center gap-1.5 bg-altus-900 px-3 py-1.5 text-altus-200 text-sm leading-4 ui-selected:bg-altus-700 ui-selected:text-altus-fg ui-selected:shadow-[inset_0_-2px_0_0_var(--color-brand-600)] hover:bg-altus-800 hover:text-altus-fg select-none transition-colors"
         classList={{
           "opacity-50": isDragging(),
-          "border-l-2 border-blue-500": willDrop() === "before",
-          "border-r-2 border-blue-500": willDrop() === "after",
+          "border-l-2 border-brand-400": willDrop() === "before",
+          "border-r-2 border-brand-400": willDrop() === "after",
         }}
         style={
-          props.tab.config.color
+          customTabColor()
             ? {
-                background: props.tab.config.color,
+                background: customTabColor()!,
+                ...(customTabForeground()
+                  ? { color: customTabForeground()! }
+                  : {}),
               }
             : {}
         }
@@ -142,7 +158,10 @@ const TabComponent: Component<TabComponentProps> = (props) => {
         <Show when={getSettingValue("tabButtons")}>
           <button
             aria-label={t("Tab settings")}
-            class="flex items-center justify-center ml-0.5 w-6 h-6 hover:bg-zinc-800/50 rounded group-data-[selected]:hover:bg-zinc-800/50"
+            class={twJoin(
+              "flex items-center justify-center ml-0.5 w-6 h-6 rounded",
+              tabButtonHoverClass()
+            )}
             onClick={() => {
               props.setTabToEdit(props.tab);
             }}
@@ -151,7 +170,10 @@ const TabComponent: Component<TabComponentProps> = (props) => {
           </button>
           <button
             aria-label={t("Close tab")}
-            class="flex items-center justify-center w-6 h-6 hover:bg-zinc-800/50 rounded group-data-[selected]:hover:bg-zinc-800/50"
+            class={twJoin(
+              "flex items-center justify-center w-6 h-6 rounded",
+              tabButtonHoverClass()
+            )}
             onClick={() => {
               props.removeTab(props.tab);
             }}
@@ -162,7 +184,7 @@ const TabComponent: Component<TabComponentProps> = (props) => {
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content
-          class="z-50 min-w-40 py-1 bg-zinc-800 text-white text-sm border border-zinc-600 rounded shadow-lg outline-hidden"
+          class="z-50 min-w-40 py-1 surface-translucent text-altus-fg text-sm border border-altus-500 rounded shadow-lg outline-hidden"
           onCloseAutoFocus={(event) => {
             // Keep focus in the settings dialog when it opens from the menu.
             if (isOpeningSettings) event.preventDefault();
@@ -170,7 +192,7 @@ const TabComponent: Component<TabComponentProps> = (props) => {
           }}
         >
           <ContextMenu.Item
-            class="px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden"
+            class="px-3 py-1.5 focus:bg-brand-600/40 select-none outline-hidden"
             onSelect={() => {
               isOpeningSettings = true;
               props.setTabToEdit(props.tab);
@@ -179,7 +201,7 @@ const TabComponent: Component<TabComponentProps> = (props) => {
             {t("Tab settings")}
           </ContextMenu.Item>
           <ContextMenu.Item
-            class="px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden"
+            class="px-3 py-1.5 focus:bg-brand-600/40 select-none outline-hidden"
             onSelect={() => {
               const webview = document.getElementById(
                 `webview-${props.tab.id}`
@@ -191,16 +213,16 @@ const TabComponent: Component<TabComponentProps> = (props) => {
           </ContextMenu.Item>
           <Show when={manualScriptsForTab().length > 0}>
             <ContextMenu.Sub>
-              <ContextMenu.SubTrigger class="flex items-center justify-between px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden">
+              <ContextMenu.SubTrigger class="flex items-center justify-between px-3 py-1.5 focus:bg-brand-600/40 select-none outline-hidden">
                 <span>{t("Run script")}</span>
                 <ChevronRightIcon class="w-4 h-4 ml-2" />
               </ContextMenu.SubTrigger>
               <ContextMenu.Portal>
-                <ContextMenu.SubContent class="z-50 min-w-40 py-1 bg-zinc-800 text-white text-sm border border-zinc-600 rounded shadow-lg outline-hidden">
+                <ContextMenu.SubContent class="z-50 min-w-40 py-1 surface-translucent text-altus-fg text-sm border border-altus-500 rounded shadow-lg outline-hidden">
                   <For each={manualScriptsForTab()}>
                     {(script) => (
                       <ContextMenu.Item
-                        class="px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden"
+                        class="px-3 py-1.5 focus:bg-brand-600/40 select-none outline-hidden"
                         onSelect={() => runScriptInTab(script, props.tab.id)}
                       >
                         {script.name}
@@ -212,7 +234,7 @@ const TabComponent: Component<TabComponentProps> = (props) => {
             </ContextMenu.Sub>
           </Show>
           <ContextMenu.Item
-            class="px-3 py-1.5 focus:bg-zinc-600 select-none outline-hidden"
+            class="px-3 py-1.5 focus:bg-brand-600/40 select-none outline-hidden"
             onSelect={() => props.removeTab(props.tab)}
           >
             {t("Close tab")}
@@ -359,7 +381,7 @@ const TabsList: Component = () => {
     <>
       <div
         class={twJoin(
-          "bg-zinc-800 divide-x divide-zinc-700/20 w-full",
+          "bg-altus-900 divide-x divide-altus-700/40 w-full",
           getSettingValue("tabBar") ? "flex" : "hidden"
         )}
       >
@@ -409,7 +431,7 @@ const TabsList: Component = () => {
           </For>
         </div>
         <button
-          class="group flex items-center gap-2.5 bg-zinc-800 px-3 py-2 text-white text-sm leading-4 ui-selected:bg-zinc-700 hover:bg-zinc-600 select-none"
+          class="group flex items-center gap-2.5 bg-altus-900 px-3 py-2 text-altus-200 text-sm leading-4 ui-selected:bg-altus-700 hover:bg-altus-800 hover:text-altus-fg select-none transition-colors"
           onClick={addNewTab}
         >
           <div class="sr-only">Add new tab</div>

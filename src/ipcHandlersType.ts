@@ -1,3 +1,5 @@
+import type { AppThemeId } from "./stores/themes/common";
+
 export type ElectronIPCHandlers = {
   onOpenSettings: (callback: () => void) => () => void;
   onEditActiveTab: (callback: () => void) => () => void;
@@ -15,6 +17,8 @@ export type ElectronIPCHandlers = {
   onReloadTranslations: (callback: () => void) => () => void;
   onNewChat: (callback: () => void) => () => void;
   onOpenThemeManager: (callback: () => void) => () => void;
+  onAppThemeChanged: (callback: (appTheme: AppThemeId) => void) => () => void;
+  onTranslucentUIChanged: (callback: (enabled: boolean) => void) => () => void;
   onOpenScriptsManager: (callback: () => void) => () => void;
   onRunScript: (callback: (scriptId: string) => void) => () => void;
   onNotificationClick: (callback: (tabId: string) => void) => () => void;
