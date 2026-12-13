@@ -205,3 +205,9 @@ contextBridge.exposeInMainWorld("windowActions", {
   onFocused: (callback: () => void) =>
     ipcRenderer.on("window-focused", callback),
 });
+
+contextBridge.exposeInMainWorld("altusStorage", {
+  stats: () => ipcRenderer.invoke("storage-stats"),
+  clearCache: () => ipcRenderer.invoke("storage-clear-cache"),
+  reset: () => ipcRenderer.invoke("storage-reset"),
+} satisfies Window["altusStorage"]);

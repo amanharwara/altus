@@ -342,3 +342,30 @@ it("renders the custom titlebar icon cleanly and closes open menus on webview cl
   webview.dispatchEvent(new Event("focus"));
   await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Theme Manager" })).not.toBeInTheDocument());
 });
+
+it("measures storage on demand, refreshes after clearing and handles failures", async () => {
+  const { default: SettingsDialog } = await import("../src/components/SettingsDialog");
+  render(() => <SettingsDialog isOpen={() => true} setIsOpen={() => true} />);
+  expect(window.altusStorage.stats).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("tab", { name: "storageAndReset" }));
+  expect(await screen.findByText("2 MB")).toBeVisible();
+  expect(screen.getByRole("row", { name: /whatsappSessions.*1.1 MB/ })).toBeVisible();
+  expect(screen.getByRole("row", { name: /Work.*closedTab.*800 KB/ })).toBeVisible();
+  expect(screen.getByRole("row", { name: /Personal.*300 KB/ })).toBeVisible();
+  expect(screen.getByRole("row", { name: /storageCache.*500 KB/ })).toBeVisible();
+  expect(screen.getByRole("row", { name: /appData.*400 KB/ })).toBeVisible();
+  vi.mocked(window.altusStorage.stats).mockResolvedValueOnce({
+    profileBytes: 1500000, cacheBytes: 0, appBytes: 400000,
+    sessions: [{ name: "Work", closed: false, bytes: 1100000 }],
+  });
+  await userEvent.click(screen.getByRole("button", { name: "clearCache" }));
+  expect(window.altusStorage.clearCache).toHaveBeenCalledOnce();
+  expect(await screen.findByText("0 B")).toBeVisible();
+  expect(screen.getByText("cacheCleared")).toBeVisible();
+  vi.mocked(window.altusStorage.stats).mockRejectedValueOnce(new Error("unavailable"));
+  await userEvent.click(screen.getByRole("button", { name: "refreshStorage" }));
+  expect(await screen.findByText("storageError")).toBeVisible();
+  expect(window.altusStorage.reset).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "resetAltus" }));
+  expect(window.altusStorage.reset).toHaveBeenCalledOnce();
+});

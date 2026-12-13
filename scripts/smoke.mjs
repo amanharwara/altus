@@ -160,6 +160,25 @@ try {
     [],
     "Shell renderer must start without uncaught errors"
   );
+  // A tall viewport exposes content-sized dialogs that shrink on shorter tabs.
+  const viewport = await window.context().newCDPSession(window);
+  await viewport.send("Emulation.setDeviceMetricsOverride", {
+    width: 1280, height: 1040, deviceScaleFactor: 1, mobile: false,
+  });
+  await nativeWindow.evaluate((win) => win.webContents.send("open-settings"));
+  const dialog = window.getByRole("dialog", { name: "Settings" });
+  await dialog.waitFor();
+  const bounds = await dialog.boundingBox();
+  for (const name of ["Storage & Reset", "Keyboard Shortcuts", "General"]) {
+    await dialog.getByRole("tab", { name, exact: true }).click();
+    if (name === "Storage & Reset") await dialog.getByRole("table").waitFor();
+    assert.deepEqual(await dialog.boundingBox(), bounds, `Settings moved on ${name}`);
+  }
+  await window.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await viewport.send("Emulation.clearDeviceMetricsOverride");
+  await viewport.detach();
+
   // Exercise the real download helper without remote traffic or a save dialog.
   const contents = "Altus packaged download fixture\n";
   fixtureServer = createServer((_request, response) => {

@@ -83,3 +83,13 @@ it.each([
   cleanup();
   expect(electron.ipcRenderer.off).toHaveBeenLastCalledWith(channel, listener);
 });
+
+it("exposes storage actions without renderer-supplied paths or partitions", async () => {
+  const storage = exposed("altusStorage") as Window["altusStorage"];
+  await storage.stats();
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("storage-stats");
+  await storage.clearCache();
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("storage-clear-cache");
+  await storage.reset();
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("storage-reset");
+});

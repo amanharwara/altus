@@ -8,6 +8,7 @@ import {
   createSignal,
   useContext,
 } from "solid-js";
+import StorageSettings from "./StorageSettings";
 import CloseIcon from "../icons/CloseIcon";
 import { getSettingValue, setSettingValue } from "../stores/settings/solid";
 import { StyledSwitch } from "./StyledSwitch";
@@ -22,7 +23,7 @@ const SettingsDialog: Component<{
   setIsOpen: Setter<boolean>;
 }> = (props) => {
   const { t } = useContext(I18NContext);
-  const [activePage, setActivePage] = createSignal<"general" | "keybindings">(
+  const [activePage, setActivePage] = createSignal<"general" | "keybindings" | "storage">(
     "general"
   );
   const [isRecordingShortcut, setIsRecordingShortcut] = createSignal(false);
@@ -55,7 +56,7 @@ const SettingsDialog: Component<{
         <Dialog.Overlay class="fixed inset-0 z-50 bg-black/40" />
         <div class="fixed inset-0 z-50 flex items-center justify-center">
           <Dialog.Content
-            class="flex flex-col z-50 surface-translucent text-altus-fg border rounded border-altus-500 shadow-xl min-w-[34rem] px-3.5 pt-3 pb-2 max-w-[min(calc(100vw_-_1rem),38rem)] max-h-[75vh] overflow-hidden"
+            class="flex flex-col z-50 surface-translucent text-altus-fg border rounded border-altus-500 shadow-xl w-[38rem] max-w-[calc(100vw_-_1rem)] h-[75vh] px-3.5 pt-3 pb-2 overflow-hidden"
             onEscapeKeyDown={(event) => {
               if (isRecordingShortcut()) {
                 event.preventDefault();
@@ -82,7 +83,7 @@ const SettingsDialog: Component<{
                 value={activePage()}
                 onChange={(value) => {
                   setIsRecordingShortcut(false);
-                  setActivePage(value as "general" | "keybindings");
+                  setActivePage(value as "general" | "keybindings" | "storage");
                 }}
                 class="flex flex-col min-h-0 grow overflow-hidden"
               >
@@ -99,10 +100,16 @@ const SettingsDialog: Component<{
                   >
                     {t("keyboardShortcuts")}
                   </Tabs.Trigger>
+                  <Tabs.Trigger
+                    value="storage"
+                    class="px-3 py-1.5 text-sm rounded outline-hidden text-altus-300 hover:bg-altus-700/70 hover:text-altus-fg ui-selected:bg-brand-600 ui-selected:text-white ui-selected:font-medium focus-visible:ring-1 focus-visible:ring-brand-400"
+                  >
+                    {t("storageAndReset")}
+                  </Tabs.Trigger>
                 </Tabs.List>
                 <Tabs.Content
                   value="general"
-                  class="overflow-y-auto min-h-0 grow pr-1"
+                  class="overflow-y-auto [scrollbar-gutter:stable] min-h-0 grow pr-1"
                 >
               <div class="py-2.5">
                 <StyledSelect
@@ -483,11 +490,19 @@ const SettingsDialog: Component<{
                 </Tabs.Content>
                 <Tabs.Content
                   value="keybindings"
-                  class="overflow-y-auto min-h-0 grow pr-1"
+                  class="overflow-y-auto [scrollbar-gutter:stable] min-h-0 grow pr-1"
                 >
                   <KeyboardShortcutsSettings
                     onRecordingChange={setIsRecordingShortcut}
                   />
+                </Tabs.Content>
+                <Tabs.Content
+                  value="storage"
+                  forceMount
+                  hidden={activePage() !== "storage"}
+                  class="overflow-y-auto [scrollbar-gutter:stable] min-h-0 grow pr-1"
+                >
+                  <StorageSettings active={activePage() === "storage"} />
                 </Tabs.Content>
               </Tabs.Root>
             </Dialog.Description>
