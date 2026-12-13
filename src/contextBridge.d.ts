@@ -9,6 +9,7 @@ import { type ElectronIPCHandlers } from "./ipcHandlersType";
 
 declare global {
   interface Window {
+    altusStorage: import("./storage").StorageApi;
     electronTabStore: ElectronTabStoreIpcApi;
     electronThemeStore: ElectronThemeStoreIpcApi;
     electronScriptStore: ElectronScriptStoreIpcApi;
