@@ -11,6 +11,8 @@ const SettingsSchema = z.object({
   tabButtons: z.object({ value: z.boolean() }),
   tabBarPosition: z.object({ value: z.enum(["top", "bottom"]) }),
   trayIcon: z.object({ value: z.boolean() }),
+  customTrayIcon: z.object({ value: z.string() }),
+  customTrayNotificationIcon: z.object({ value: z.string() }),
   registerProtocol: z.object({ value: z.boolean() }),
   tabClosePrompt: z.object({ value: z.boolean() }),
   closeToTray: z.object({ value: z.boolean() }),
@@ -40,6 +42,8 @@ export const DefaultSettingValues = {
   tabButtons: true,
   tabBarPosition: "top",
   trayIcon: true,
+  customTrayIcon: "",
+  customTrayNotificationIcon: "",
   registerProtocol: true,
   tabClosePrompt: true,
   closeToTray: false,
@@ -63,6 +67,10 @@ export const getDefaultSettings = (): Settings => ({
   tabButtons: { value: DefaultSettingValues.tabButtons },
   tabBarPosition: { value: DefaultSettingValues.tabBarPosition },
   trayIcon: { value: DefaultSettingValues.trayIcon },
+  customTrayIcon: { value: DefaultSettingValues.customTrayIcon },
+  customTrayNotificationIcon: {
+    value: DefaultSettingValues.customTrayNotificationIcon,
+  },
   registerProtocol: { value: DefaultSettingValues.registerProtocol },
   tabClosePrompt: { value: DefaultSettingValues.tabClosePrompt },
   closeToTray: { value: DefaultSettingValues.closeToTray },
@@ -84,6 +92,7 @@ export const getDefaultSettings = (): Settings => ({
 });
 
 export type ElectronSettingsStoreIpcApi = {
+  chooseTrayIcon: () => Promise<{ dataUrl: string } | { error: true } | null>;
   getStore: () => Promise<Settings>;
   setSetting: (
     _key: SettingKey,

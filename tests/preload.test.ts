@@ -25,6 +25,8 @@ it("exposes the preload path and forwards store requests with the correct argume
   await tabs.set("selectedTabId", "second");
   expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("tab-store-set", "selectedTabId", "second");
   const settings = exposed("electronSettingsStore") as Window["electronSettingsStore"];
+  await settings.chooseTrayIcon();
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("choose-tray-icon");
   await settings.setSetting("trayIcon", false);
   expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("settings-store-set", "trayIcon", false);
   const themes = exposed("electronThemeStore") as Window["electronThemeStore"];

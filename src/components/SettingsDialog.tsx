@@ -6,6 +6,7 @@ import { StyledSwitch } from "./StyledSwitch";
 import StyledSelect from "./StyledSelect";
 import { I18NContext } from "../i18n/solid";
 import KeyboardShortcutsSettings from "./KeyboardShortcutsSettings";
+import TrayIconSettings from "./TrayIconSettings";
 
 const SettingsDialog: Component<{
   isOpen: Accessor<boolean>;
@@ -94,6 +95,7 @@ const SettingsDialog: Component<{
                     </div>
                   </div>
                 </StyledSwitch>
+                <TrayIconSettings />
               </div>
               <div class="py-2.5">
                 <StyledSwitch

@@ -27,7 +27,7 @@ export function installBridge() {
   const handlers = { ...listenersByName, whatsappLinksReady } as unknown as ElectronIPCHandlers;
   Object.assign(window, {
     electronTabStore: { getStore: vi.fn(async () => TabStoreDefaults()), set: vi.fn(async () => undefined) },
-    electronSettingsStore: { getStore: vi.fn(async () => getDefaultSettings()), setSetting: vi.fn(async () => undefined) },
+    electronSettingsStore: { getStore: vi.fn(async () => getDefaultSettings()), setSetting: vi.fn(async () => undefined), chooseTrayIcon: vi.fn(async () => null) },
     electronThemeStore: { getStore: vi.fn(async () => ThemeStoreDefaults()), setThemes: vi.fn(async () => undefined) },
     electronScriptStore: { getStore: vi.fn(async () => ScriptStoreDefaults()), setScripts: vi.fn(async () => undefined) },
     electronIPCHandlers: handlers,
