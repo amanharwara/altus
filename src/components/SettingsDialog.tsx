@@ -2,8 +2,10 @@ import { AlertDialog, Dialog, Tabs, TextField } from "@kobalte/core";
 import {
   Accessor,
   Component,
+  For,
   Setter,
   Show,
+  createEffect,
   createMemo,
   createSignal,
   useContext,
@@ -16,6 +18,7 @@ import { I18NContext } from "../i18n/solid";
 import KeyboardShortcutsSettings from "./KeyboardShortcutsSettings";
 import { APP_THEMES, type AppThemeId } from "../stores/themes/common";
 import { themeStore } from "../stores/themes/solid";
+import { formatBytes, type StorageStats } from "../storageStatsCommon";
 
 const SettingsDialog: Component<{
   isOpen: Accessor<boolean>;
@@ -29,6 +32,61 @@ const SettingsDialog: Component<{
   const [showResetConfirm, setShowResetConfirm] = createSignal(false);
   const [isResetting, setIsResetting] = createSignal(false);
   const [resetError, setResetError] = createSignal<string | null>(null);
+  const [storageStats, setStorageStats] = createSignal<StorageStats | null>(null);
+  const [isLoadingStorage, setIsLoadingStorage] = createSignal(false);
+  const [isClearingCache, setIsClearingCache] = createSignal(false);
+  const [storageError, setStorageError] = createSignal<string | null>(null);
+
+  let storageRequestId = 0;
+
+  const loadStorageStats = async () => {
+    const requestId = ++storageRequestId;
+    setIsLoadingStorage(true);
+    setStorageError(null);
+    try {
+      const stats = await window.getStorageStats();
+      if (requestId === storageRequestId) {
+        setStorageStats(stats);
+      }
+    } catch (error) {
+      console.error("Failed to load storage stats:", error);
+      if (requestId === storageRequestId) {
+        setStorageError(t("storageLoadFailed"));
+      }
+    } finally {
+      if (requestId === storageRequestId) {
+        setIsLoadingStorage(false);
+      }
+    }
+  };
+
+  createEffect(() => {
+    if (props.isOpen()) {
+      void loadStorageStats();
+    }
+  });
+
+  const handleClearCache = async () => {
+    if (isClearingCache() || isResetting()) return;
+    const requestId = ++storageRequestId;
+    setIsClearingCache(true);
+    setStorageError(null);
+    try {
+      const updated = await window.clearAltusCache();
+      if (requestId === storageRequestId) {
+        setStorageStats(updated);
+      }
+    } catch (error) {
+      console.error("Failed to clear cache:", error);
+      if (requestId === storageRequestId) {
+        setStorageError(t("clearCacheFailed"));
+      }
+    } finally {
+      if (requestId === storageRequestId) {
+        setIsClearingCache(false);
+      }
+    }
+  };
 
   const handleResetAltus = async () => {
     if (isResetting()) return;
@@ -500,6 +558,107 @@ const SettingsDialog: Component<{
                   />
                 </TextField.Root>
               </div>
+              <section
+                aria-labelledby="settings-storage-heading"
+                class="mt-4 pt-4 border-t border-altus-600"
+              >
+                <div class="flex items-center justify-between mb-2">
+                  <h3
+                    id="settings-storage-heading"
+                    class="text-xs font-semibold text-altus-300 uppercase tracking-wider"
+                  >
+                    {t("storage")}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => void loadStorageStats()}
+                    disabled={isLoadingStorage() || isClearingCache()}
+                    class="px-2 py-0.5 text-xs font-medium text-altus-300 hover:text-altus-fg bg-altus-700/70 hover:bg-altus-600 rounded outline-hidden border border-transparent focus:border-brand-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {t("refreshStorage")}
+                  </button>
+                </div>
+                <div class="rounded border border-altus-500 bg-altus-800/40 p-3 flex flex-col gap-3">
+                  <Show
+                    when={storageStats()}
+                    fallback={
+                      <div class="text-sm text-altus-300">
+                        {isLoadingStorage()
+                          ? t("calculatingStorage")
+                          : storageError() ?? t("calculatingStorage")}
+                      </div>
+                    }
+                  >
+                    {(stats) => (
+                      <div class="flex flex-col gap-2 text-sm">
+                        <div class="flex items-center justify-between font-semibold text-altus-fg">
+                          <span>{t("storageTotal")}</span>
+                          <span class="tabular-nums">
+                            {formatBytes(stats().totalBytes)}
+                          </span>
+                        </div>
+                        <div class="flex flex-col gap-1.5 text-altus-300 border-t border-altus-600 pt-2">
+                          <div class="flex items-center justify-between">
+                            <span>{t("storageSessions")}</span>
+                            <span class="tabular-nums text-altus-fg">
+                              {formatBytes(stats().sessionsBytes)}
+                            </span>
+                          </div>
+                          <Show when={stats().tabs.length > 0}>
+                            <div class="flex flex-col gap-1 pl-3 border-l border-altus-600 text-xs text-altus-300">
+                              <For each={stats().tabs}>
+                                {(tab) => (
+                                  <div class="flex items-center justify-between gap-2">
+                                    <span class="truncate">{tab.name}</span>
+                                    <span class="tabular-nums shrink-0">
+                                      {formatBytes(tab.bytes)}
+                                    </span>
+                                  </div>
+                                )}
+                              </For>
+                            </div>
+                          </Show>
+                          <div class="flex items-center justify-between">
+                            <span>{t("storageCache")}</span>
+                            <span class="tabular-nums text-altus-fg">
+                              {formatBytes(stats().cacheBytes)}
+                            </span>
+                          </div>
+                          <div class="flex items-center justify-between">
+                            <span>{t("storageAppData")}</span>
+                            <span class="tabular-nums text-altus-fg">
+                              {formatBytes(stats().appDataBytes)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </Show>
+                  <Show when={storageError() && storageStats()}>
+                    <p role="alert" class="text-xs text-red-500">
+                      {storageError()}
+                    </p>
+                  </Show>
+                  <div class="flex items-center justify-between gap-4 border-t border-altus-600 pt-2.5">
+                    <div class="flex flex-col gap-0.5">
+                      <div class="font-semibold text-sm text-altus-fg">
+                        {t("clearCache")}
+                      </div>
+                      <div class="text-altus-300 max-w-[36ch] leading-snug text-xs">
+                        {t("clearCacheDescription")}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleClearCache}
+                      disabled={isClearingCache() || isResetting()}
+                      class="shrink-0 px-3 py-1.5 text-sm font-medium text-altus-fg bg-altus-700/70 hover:bg-altus-600 rounded outline-hidden border border-altus-500 focus:border-brand-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isClearingCache() ? t("clearingCache") : t("clearCache")}
+                    </button>
+                  </div>
+                </div>
+              </section>
               <section
                 aria-labelledby="settings-danger-zone-heading"
                 class="mt-4 pt-4 pb-2 border-t border-altus-600"

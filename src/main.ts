@@ -51,6 +51,7 @@ import contextMenu from "electron-context-menu";
 import { isPartitionPermissionGranted } from "./permissions";
 import { isShowcaseModeArgv } from "./utils/cli";
 import { getDefaultWindowState, resetAltus, WindowState } from "./resetApp";
+import { clearAltusCache, getStorageStats } from "./storageStats";
 
 let showcaseMode = import.meta.env.DEV && isShowcaseModeArgv(process.argv);
 
@@ -586,6 +587,43 @@ const sessionPermissions = {
 };
 
 function addIPCHandlers(mainWindow: BrowserWindow) {
+  ipcMain.handle("get-storage-stats", async ({ sender, senderFrame }) => {
+    if (sender !== mainWindow.webContents || senderFrame !== sender.mainFrame) {
+      return null;
+    }
+
+    return getStorageStats(
+      app.getPath("userData"),
+      electronTabStore.get("tabs") ?? []
+    );
+  });
+
+  let isClearingCache = false;
+  ipcMain.handle("clear-altus-cache", async ({ sender, senderFrame }) => {
+    if (
+      isClearingCache ||
+      sender !== mainWindow.webContents ||
+      senderFrame !== sender.mainFrame
+    ) {
+      return getStorageStats(
+        app.getPath("userData"),
+        electronTabStore.get("tabs") ?? []
+      );
+    }
+    isClearingCache = true;
+
+    try {
+      return await clearAltusCache({
+        tabStore: electronTabStore,
+        userDataPath: app.getPath("userData"),
+        defaultSession: session.defaultSession,
+        getPartitionSession: (partition) => session.fromPartition(partition),
+      });
+    } finally {
+      isClearingCache = false;
+    }
+  });
+
   let isResetting = false;
   ipcMain.handle("reset-altus", async ({ sender, senderFrame }) => {
     if (

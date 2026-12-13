@@ -195,6 +195,14 @@ contextBridge.exposeInMainWorld("resetAltus", () =>
   ipcRenderer.invoke("reset-altus")
 );
 
+contextBridge.exposeInMainWorld("getStorageStats", () =>
+  ipcRenderer.invoke("get-storage-stats")
+);
+
+contextBridge.exposeInMainWorld("clearAltusCache", () =>
+  ipcRenderer.invoke("clear-altus-cache")
+);
+
 contextBridge.exposeInMainWorld("platform", process.platform);
 
 contextBridge.exposeInMainWorld("windowActions", {

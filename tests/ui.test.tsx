@@ -106,6 +106,59 @@ it("requires confirmation in the Danger Zone before resetting Altus and surfaces
   expect(window.resetAltus).toHaveBeenCalledTimes(2);
 });
 
+it("displays storage stats with per-tab breakdown and clears cache without resetting Altus", async () => {
+  vi.mocked(window.getStorageStats).mockResolvedValueOnce({
+    totalBytes: 15 * 1024 * 1024,
+    sessionsBytes: 10 * 1024 * 1024,
+    cacheBytes: 4 * 1024 * 1024,
+    appDataBytes: 1 * 1024 * 1024,
+    tabs: [
+      { id: "tab-1", name: "Personal", bytes: 6 * 1024 * 1024 },
+      { id: "tab-2", name: "Work", bytes: 4 * 1024 * 1024 },
+    ],
+  });
+
+  const { default: SettingsDialog } = await import("../src/components/SettingsDialog");
+  render(() => {
+    const [open, setOpen] = createSignal(true);
+    return <SettingsDialog isOpen={open} setIsOpen={setOpen} />;
+  });
+
+  expect(await screen.findByText("15.0 MB")).toBeInTheDocument();
+  expect(screen.getByText("10.0 MB")).toBeInTheDocument();
+  expect(screen.getByText("Personal")).toBeInTheDocument();
+  expect(screen.getByText("6.0 MB")).toBeInTheDocument();
+  expect(screen.getByText("Work")).toBeInTheDocument();
+  expect(screen.getByText("1.0 MB")).toBeInTheDocument();
+
+  vi.mocked(window.clearAltusCache).mockResolvedValueOnce({
+    totalBytes: 11 * 1024 * 1024,
+    sessionsBytes: 10 * 1024 * 1024,
+    cacheBytes: 0,
+    appDataBytes: 1 * 1024 * 1024,
+    tabs: [
+      { id: "tab-1", name: "Personal", bytes: 6 * 1024 * 1024 },
+      { id: "tab-2", name: "Work", bytes: 4 * 1024 * 1024 },
+    ],
+  });
+
+  await userEvent.click(screen.getByRole("button", { name: "clearCache" }));
+  expect(window.clearAltusCache).toHaveBeenCalledOnce();
+  expect(window.resetAltus).not.toHaveBeenCalled();
+  expect(await screen.findByText("11.0 MB")).toBeInTheDocument();
+  expect(screen.getByText("0 B")).toBeInTheDocument();
+
+  vi.mocked(window.getStorageStats).mockResolvedValueOnce({
+    totalBytes: 12 * 1024 * 1024,
+    sessionsBytes: 10 * 1024 * 1024,
+    cacheBytes: 1 * 1024 * 1024,
+    appDataBytes: 1 * 1024 * 1024,
+    tabs: [],
+  });
+  await userEvent.click(screen.getByRole("button", { name: "refreshStorage" }));
+  expect(await screen.findByText("12.0 MB")).toBeInTheDocument();
+});
+
 it("creates a CSS theme through the theme manager and confirms deletion", async () => {
   const { default: ThemeManager } = await import("../src/components/ThemeManagerDialog");
   const { themeStore } = await import("../src/stores/themes/solid");

@@ -4,6 +4,7 @@ import { type ElectronScriptStoreIpcApi } from "./stores/scripts/common";
 import { type ElectronSettingsStoreIpcApi } from "./stores/settings/common";
 import { type CloneableMenu } from "./main";
 import { type ElectronIPCHandlers } from "./ipcHandlersType";
+import { type StorageStats } from "./storageStatsCommon";
 
 // Types for APIs exposed to the renderer process via contextBridge
 
@@ -44,6 +45,8 @@ declare global {
     };
     clickMenuItem: (id: string) => Promise<void>;
     resetAltus: () => Promise<void>;
+    getStorageStats: () => Promise<StorageStats>;
+    clearAltusCache: () => Promise<StorageStats>;
     platform: NodeJS.Platform;
   }
 }

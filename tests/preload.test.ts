@@ -40,6 +40,12 @@ it("exposes the preload path and forwards store requests with the correct argume
   const resetAltus = exposed("resetAltus") as Window["resetAltus"];
   await resetAltus();
   expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("reset-altus");
+  const getStorageStats = exposed("getStorageStats") as Window["getStorageStats"];
+  await getStorageStats();
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("get-storage-stats");
+  const clearAltusCache = exposed("clearAltusCache") as Window["clearAltusCache"];
+  await clearAltusCache();
+  expect(electron.ipcRenderer.invoke).toHaveBeenLastCalledWith("clear-altus-cache");
 });
 
 it("signals that the selected tab can receive WhatsApp links", () => {

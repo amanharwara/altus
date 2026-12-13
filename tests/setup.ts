@@ -41,6 +41,20 @@ export function installBridge() {
     getAppMenu: vi.fn(async () => []),
     clickMenuItem: vi.fn(async () => undefined),
     resetAltus: vi.fn(async () => undefined),
+    getStorageStats: vi.fn(async () => ({
+      totalBytes: 0,
+      sessionsBytes: 0,
+      cacheBytes: 0,
+      appDataBytes: 0,
+      tabs: [],
+    })),
+    clearAltusCache: vi.fn(async () => ({
+      totalBytes: 0,
+      sessionsBytes: 0,
+      cacheBytes: 0,
+      appDataBytes: 0,
+      tabs: [],
+    })),
     platform: "linux",
   });
   return {
