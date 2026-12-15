@@ -39,7 +39,7 @@ export function installBridge() {
       reset: vi.fn(async () => undefined),
     },
     electronTabStore: { getStore: vi.fn(async () => TabStoreDefaults()), set: vi.fn(async () => undefined) },
-    electronSettingsStore: { getStore: vi.fn(async () => getDefaultSettings()), setSetting: vi.fn(async () => undefined) },
+    electronSettingsStore: { getStore: vi.fn(async () => getDefaultSettings()), setSetting: vi.fn(async () => undefined), chooseTrayIcon: vi.fn(async () => null) },
     electronThemeStore: {
       getStore: vi.fn(async () => ThemeStoreDefaults()),
       setThemes: vi.fn(async () => undefined),

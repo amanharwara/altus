@@ -50,6 +50,7 @@ import electronDl from "electron-dl";
 import contextMenu from "electron-context-menu";
 import { isPartitionPermissionGranted } from "./permissions";
 import { isShowcaseModeArgv } from "./utils/cli";
+import { importTrayIcon, resolveTrayIcon } from "./trayIcons";
 
 let showcaseMode = import.meta.env.DEV && isShowcaseModeArgv(process.argv);
 
@@ -82,6 +83,7 @@ function getSettingWithDefault<Key extends SettingKey>(
 }
 
 let tray: Tray | undefined;
+let hasUnreadMessages = false;
 let isI18NInitialized = false;
 let lastMenuScriptsSignature = "";
 const pendingWhatsappLinks: string[] = [];
@@ -528,6 +530,23 @@ function changeAutoHideMenuBar(mainWindow: BrowserWindow, value: boolean) {
   mainWindow.setMenuBarVisibility(!value);
 }
 
+function getCurrentTrayIcon() {
+  const unread =
+    process.platform !== "darwin" &&
+    getSettingWithDefault("notificationBadge") &&
+    hasUnreadMessages;
+  return resolveTrayIcon(
+    getSettingWithDefault(unread ? "customTrayNotificationIcon" : "customTrayIcon"),
+    unread ? trayNotificationIcon : trayIcon,
+    process.platform,
+    unread ? getSettingWithDefault("customTrayIcon") : ""
+  );
+}
+
+function updateTrayImage() {
+  if (tray) tray.setImage(getCurrentTrayIcon());
+}
+
 function toggleTray(mainWindow: BrowserWindow, enabled: boolean) {
   if (!enabled) {
     if (tray) tray.destroy();
@@ -537,14 +556,7 @@ function toggleTray(mainWindow: BrowserWindow, enabled: boolean) {
   if (process.platform === "darwin") {
     app.dock?.setMenu(getLocalizedTrayMenu());
   }
-  tray = new Tray(
-    process.platform === "darwin"
-      ? trayIcon.resize({
-          width: 16,
-          height: 16,
-        })
-      : trayIcon
-  );
+  tray = new Tray(getCurrentTrayIcon());
   tray.setToolTip("Altus");
   tray.setContextMenu(getLocalizedTrayMenu());
   tray.on("click", () => {
@@ -569,6 +581,23 @@ const sessionPermissions = {
 };
 
 function addIPCHandlers(mainWindow: BrowserWindow) {
+  ipcMain.handle("choose-tray-icon", async () => {
+    try {
+      const result = await dialog.showOpenDialog(mainWindow, {
+        title: electronI18N.t("chooseTrayIcon"),
+        properties: ["openFile"],
+        filters: [{
+          name: electronI18N.t("trayIconImages"),
+          extensions: ["png", "jpg", "jpeg"],
+        }],
+      });
+      if (result.canceled || !result.filePaths[0]) return null;
+      return { dataUrl: await importTrayIcon(result.filePaths[0]) };
+    } catch {
+      return { error: true };
+    }
+  });
+
   ipcMain.handle("get-whatsapp-preload-path", () => {
     return pathToFileURL(path.join(__dirname, "whatsapp.preload.cjs")).href;
   });
@@ -607,6 +636,13 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
       }
       if (settings.trayIcon.value !== previous.trayIcon.value) {
         toggleTray(mainWindow, settings.trayIcon.value);
+      }
+      if (
+        key === "customTrayIcon" ||
+        key === "customTrayNotificationIcon" ||
+        key === "notificationBadge"
+      ) {
+        updateTrayImage();
       }
       if (key === "keybindings") {
         refreshApplicationMenu(mainWindow);
@@ -812,6 +848,8 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
 
   ipcMain.on("message-count", (_, detail) => {
     mainWindow.webContents.send("message-count", detail);
+    hasUnreadMessages = Boolean(detail.messageCount);
+    updateTrayImage();
     if (!getSettingWithDefault("notificationBadge")) {
       return;
     }
@@ -822,7 +860,6 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
           app.dock?.setBadge("·");
           break;
         default:
-          if (tray) tray.setImage(trayNotificationIcon);
           mainWindow.setOverlayIcon(mainNotificationIcon, "Notification badge");
           break;
       }
@@ -832,7 +869,6 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
           app.dock?.setBadge("");
           break;
         default:
-          if (tray) tray.setImage(trayIcon);
           mainWindow.setOverlayIcon(null, "Notification badge empty");
           break;
       }

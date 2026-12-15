@@ -38,6 +38,7 @@ const electronScriptStoreIpcApi: ElectronScriptStoreIpcApi = {
 };
 
 const electronSettingsStoreIpcApi: ElectronSettingsStoreIpcApi = {
+  chooseTrayIcon: () => ipcRenderer.invoke("choose-tray-icon"),
   getStore: async () => await ipcRenderer.invoke("settings-store-get"),
   setSetting: async (key, value) =>
     ipcRenderer.invoke("settings-store-set", key, value),

@@ -63,6 +63,8 @@ you change and inspect uncovered branches.
   message badges and event-listener cleanup.
 - Settings dialog edits; theme manager creation, empty-name validation and
   confirmed/cancelled deletion.
+- Custom tray image selection, validation, saved previews, reset, unread-state
+  transitions and tray recreation, with Electron native APIs mocked.
 - Preload bridge store channels/arguments, event payload wrappers and unsubscribe
   behavior.
 - Account-scoped media/screen-capture permission grants, revocation and rejection
@@ -99,6 +101,9 @@ controls/size/position, menu shortcuts, tray close/restore, protocol links,
 auto-launch and native save dialogs. Packaging verifies compilation, not these
 runtime behaviors. The CI smoke check verifies basic packaged startup on all
 platforms, but does not replace these manual integration checks.
+For tray customization, choose normal and unread images, check changes while
+unread messages are present, reset both images and restart to check persistence.
+On macOS, check the normal menu bar icon; unread indicators use the Dock badge.
 WhatsApp authentication, webview DOM, messages, media and notifications inside
 WhatsApp are outside this automated suite.
 
