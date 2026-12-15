@@ -31,6 +31,22 @@ sudo xattr -d com.apple.quarantine /Applications/Altus.app
 
 ### Linux
 
+#### Install script (recommended)
+
+Run the install script to download the latest AppImage, verify its checksum, install the `altus` command, and create a desktop menu launcher and icon (no `sudo` required):
+
+```console
+curl -fsSL https://raw.githubusercontent.com/amanharwara/altus/master/scripts/install.sh | sh
+```
+
+- **Update:** Re-run the command above to update an existing installation in place (skips downloading if you are already on the latest version; pass `--force` to reinstall).
+- **Install a specific version:** `curl -fsSL https://raw.githubusercontent.com/amanharwara/altus/master/scripts/install.sh | sh -s -- --version 5.11.0`
+- **Build and install from source:** `curl -fsSL https://raw.githubusercontent.com/amanharwara/altus/master/scripts/install.sh | sh -s -- --from-source` (requires Node 22, Corepack/Yarn, and Git; inside a local checkout, run `./scripts/install.sh --from-source`, or specify a directory with `--source-dir <path>`)
+- **System-wide install:** `curl -fsSL https://raw.githubusercontent.com/amanharwara/altus/master/scripts/install.sh | sudo sh -s -- --system`
+- **Uninstall:** `curl -fsSL https://raw.githubusercontent.com/amanharwara/altus/master/scripts/install.sh | sh -s -- --uninstall` (your settings and account data in `~/.config/Altus` are kept)
+
+#### Manual AppImage installation
+
 - Download the `.AppImage` file from the [latest release](https://github.com/amanharwara/altus/releases/latest)
 - Make sure it is executable by running `chmod +x ./Altus-*.AppImage` in the same directory
 - Run the AppImage by either double-clicking it or running `./Altus-*.AppImage`
