@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { readdir, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -58,6 +59,7 @@ beforeEach(async () => {
   registerStorageHandlers({ clear: () => desktop.cleared("windowState") });
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await rm(profile, { recursive: true, force: true });
 });
 
@@ -106,6 +108,77 @@ it("keeps restorable partitions until reset and leaves downloads alone on restar
   pruneUnusedPartitions([], null, profile);
   expect(await readdir(partitions)).toEqual([]);
   expect(await readdir(profile)).toContain("Downloads");
+});
+
+it("is a no-op when the Partitions directory does not exist", () => {
+  const rmSyncSpy = vi.spyOn(fs, "rmSync");
+  expect(() =>
+    pruneUnusedPartitions([{ id: "ActiveTab1" }], { id: "ClosedTab2" }, profile)
+  ).not.toThrow();
+  expect(rmSyncSpy).not.toHaveBeenCalled();
+  expect(fs.existsSync(join(profile, "Partitions"))).toBe(false);
+});
+
+it("continues pruning remaining unused partitions if one removal fails", async () => {
+  const partitions = join(profile, "Partitions");
+  const activePartition = join(partitions, "keepme123");
+  const lockedPartition = join(partitions, "locked_unused");
+  const removablePartition = join(partitions, "removable_unused");
+  for (const dir of [activePartition, lockedPartition, removablePartition]) {
+    await mkdir(dir, { recursive: true });
+  }
+
+  const realRmSync = fs.rmSync.bind(fs);
+  const lockError = Object.assign(new Error("EBUSY: resource busy or locked"), {
+    code: "EBUSY",
+  });
+  const rmSyncSpy = vi.spyOn(fs, "rmSync").mockImplementation((target, options) => {
+    if (target === lockedPartition) throw lockError;
+    return realRmSync(target, options);
+  });
+  const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  expect(() =>
+    pruneUnusedPartitions([{ id: "KeepMe123" }], null, profile)
+  ).not.toThrow();
+
+  expect(rmSyncSpy).toHaveBeenCalledWith(lockedPartition, {
+    recursive: true,
+    force: true,
+    maxRetries: 3,
+  });
+  expect(rmSyncSpy).toHaveBeenCalledWith(removablePartition, {
+    recursive: true,
+    force: true,
+    maxRetries: 3,
+  });
+  expect(consoleErrorSpy).toHaveBeenCalledOnce();
+  expect(consoleErrorSpy).toHaveBeenCalledWith(
+    expect.stringContaining("locked_unused"),
+    lockError
+  );
+  expect((await readdir(partitions)).sort()).toEqual(["keepme123", "locked_unused"]);
+});
+
+it("logs and returns without throwing if reading the Partitions directory fails", async () => {
+  await mkdir(join(profile, "Partitions"), { recursive: true });
+  const readError = Object.assign(new Error("EACCES: permission denied"), {
+    code: "EACCES",
+  });
+  vi.spyOn(fs, "readdirSync").mockImplementation(() => {
+    throw readError;
+  });
+  const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+  expect(() =>
+    pruneUnusedPartitions([{ id: "ActiveTab1" }], null, profile)
+  ).not.toThrow();
+
+  expect(consoleErrorSpy).toHaveBeenCalledOnce();
+  expect(consoleErrorSpy).toHaveBeenCalledWith(
+    expect.stringContaining("partitions directory"),
+    readError
+  );
 });
 
 async function addFile(relativePath: string, bytes: number) {
