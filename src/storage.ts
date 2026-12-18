@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, session } from "electron";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import fs from "node:fs";
 import type { Tab } from "./stores/tabs/common";
 import { opendir, lstat } from "node:fs/promises";
 import { join } from "node:path";
@@ -24,18 +24,34 @@ export type StorageApi = {
 };
 
 export function pruneUnusedPartitions(
-  tabs: Tab[],
-  previouslyClosedTab: Tab | null,
+  tabs: readonly Pick<Tab, "id">[],
+  previouslyClosedTab: Pick<Tab, "id"> | null | undefined,
   userDataPath: string
 ) {
   const partitions = join(userDataPath, "Partitions");
-  if (!existsSync(partitions)) return;
+  if (!fs.existsSync(partitions)) return;
+
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(partitions);
+  } catch (error) {
+    console.error("Failed to read partitions directory:", error);
+    return;
+  }
 
   const keep = new Set(tabs.map((tab) => tab.id.toLowerCase()));
   if (previouslyClosedTab) keep.add(previouslyClosedTab.id.toLowerCase());
-  for (const id of readdirSync(partitions)) {
-    if (!keep.has(id.toLowerCase())) {
-      rmSync(join(partitions, id), { recursive: true, force: true, maxRetries: 3 });
+  for (const id of entries) {
+    if (keep.has(id.toLowerCase())) continue;
+
+    try {
+      fs.rmSync(join(partitions, id), {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+      });
+    } catch (error) {
+      console.error(`Failed to remove unused partition "${id}":`, error);
     }
   }
 }
