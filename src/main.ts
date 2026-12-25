@@ -179,7 +179,7 @@ function applyAppThemeSelection(appThemeId: string) {
   if (window) {
     window.setBackgroundColor(getActiveAppThemeWindowBackground());
     window.webContents.send("app-theme-changed", appThemeId);
-    refreshApplicationMenu(window);
+    refreshApplicationMenu();
   }
 }
 
@@ -365,16 +365,16 @@ if (!singleInstanceLock) {
 
     // Register session listeners before the first window creates its session.
     registerStorageHandlers(windowState);
-    const mainWindow = createWindow();
+    createWindow();
     const startHidden = getSettingWithDefault("launchMinimized");
 
-    initializeI18N(mainWindow).then(() => {
+    initializeI18N().then(() => {
       // Keep a tray available when the window starts hidden so the app stays
       // reachable even with the tray icon setting turned off.
-      toggleTray(mainWindow, getSettingWithDefault("trayIcon") || startHidden);
+      toggleTray(getSettingWithDefault("trayIcon") || startHidden);
     });
 
-    addIPCHandlers(mainWindow);
+    addIPCHandlers();
   });
 
   app.on("window-all-closed", () => {
@@ -528,7 +528,7 @@ function changeAutoHideMenuBar(mainWindow: BrowserWindow, value: boolean) {
   mainWindow.setMenuBarVisibility(!value);
 }
 
-function toggleTray(mainWindow: BrowserWindow, enabled: boolean) {
+function toggleTray(enabled: boolean) {
   if (!enabled) {
     if (tray) tray.destroy();
     tray = undefined;
@@ -549,6 +549,8 @@ function toggleTray(mainWindow: BrowserWindow, enabled: boolean) {
   tray.setContextMenu(getLocalizedTrayMenu());
   tray.on("click", () => {
     if (process.platform !== "darwin") {
+      const mainWindow = getActiveMainWindow();
+      if (!mainWindow) return;
       if (mainWindow.isVisible()) {
         mainWindow.hide();
       } else {
@@ -568,7 +570,7 @@ const sessionPermissions = {
   media: new Set<PartitionID>(),
 };
 
-function addIPCHandlers(mainWindow: BrowserWindow) {
+function addIPCHandlers() {
   ipcMain.handle("get-whatsapp-preload-path", () => {
     return pathToFileURL(path.join(__dirname, "whatsapp.preload.cjs")).href;
   });
@@ -602,28 +604,32 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
       );
       electronSettingsStore.store = settings;
 
-      if (settings.autoHideMenuBar.value !== previous.autoHideMenuBar.value) {
+      const mainWindow = getActiveMainWindow();
+      if (
+        mainWindow &&
+        settings.autoHideMenuBar.value !== previous.autoHideMenuBar.value
+      ) {
         changeAutoHideMenuBar(mainWindow, settings.autoHideMenuBar.value);
       }
       if (settings.trayIcon.value !== previous.trayIcon.value) {
-        toggleTray(mainWindow, settings.trayIcon.value);
+        toggleTray(settings.trayIcon.value);
       }
       if (key === "keybindings") {
-        refreshApplicationMenu(mainWindow);
+        refreshApplicationMenu();
       }
       if (settings.appTheme?.value !== previous.appTheme?.value) {
-        mainWindow.setBackgroundColor(getActiveAppThemeWindowBackground());
-        refreshApplicationMenu(mainWindow);
+        mainWindow?.setBackgroundColor(getActiveAppThemeWindowBackground());
+        refreshApplicationMenu();
       } else if (
         settings.systemLightAppTheme?.value !==
           previous.systemLightAppTheme?.value ||
         settings.systemDarkAppTheme?.value !==
           previous.systemDarkAppTheme?.value
       ) {
-        mainWindow.setBackgroundColor(getActiveAppThemeWindowBackground());
+        mainWindow?.setBackgroundColor(getActiveAppThemeWindowBackground());
       }
       if (settings.translucentUI?.value !== previous.translucentUI?.value) {
-        refreshApplicationMenu(mainWindow);
+        refreshApplicationMenu();
       }
 
       return settings;
@@ -643,7 +649,7 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
         electronTabStore.set(key, value);
       }
       if (key === "tabs" || key === "selectedTabId") {
-        refreshMenuIfScriptsChanged(mainWindow);
+        refreshMenuIfScriptsChanged();
       }
     }
   );
@@ -660,8 +666,10 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
           ? electronThemeStore.delete(key)
           : electronThemeStore.set(key, value);
       if (key === "appThemes") {
-        mainWindow.setBackgroundColor(getActiveAppThemeWindowBackground());
-        refreshApplicationMenu(mainWindow);
+        getActiveMainWindow()?.setBackgroundColor(
+          getActiveAppThemeWindowBackground()
+        );
+        refreshApplicationMenu();
       }
       return result;
     }
@@ -685,7 +693,7 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
       } else if (key === "scripts") {
         electronScriptStore.set(key, normalizeScripts(value));
       }
-      refreshMenuIfScriptsChanged(mainWindow);
+      refreshMenuIfScriptsChanged();
     }
   );
 
@@ -764,27 +772,27 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
   });
 
   ipcMain.handle("minimize-window", () => {
-    mainWindow.minimize();
+    getActiveMainWindow()?.minimize();
   });
 
   ipcMain.handle("maximize-window", () => {
-    mainWindow.maximize();
+    getActiveMainWindow()?.maximize();
   });
 
   ipcMain.handle("restore-window", () => {
-    mainWindow.restore();
+    getActiveMainWindow()?.restore();
   });
 
   ipcMain.handle("close-window", () => {
-    mainWindow.close();
+    getActiveMainWindow()?.close();
   });
 
   ipcMain.handle("is-maximized", () => {
-    return mainWindow.isMaximized();
+    return getActiveMainWindow()?.isMaximized() ?? false;
   });
 
   ipcMain.handle("is-blurred", () => {
-    return !mainWindow.isFocused();
+    return !getActiveMainWindow()?.isFocused();
   });
 
   ipcMain.on("zoom", ({ sender }, type) => {
@@ -804,6 +812,8 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
 
   ipcMain.on("notification-click", (_, tabId) => {
     if (typeof tabId !== "string") return;
+    const mainWindow = getActiveMainWindow();
+    if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
@@ -811,7 +821,8 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
   });
 
   ipcMain.on("message-count", (_, detail) => {
-    mainWindow.webContents.send("message-count", detail);
+    const mainWindow = getActiveMainWindow();
+    mainWindow?.webContents.send("message-count", detail);
     if (!getSettingWithDefault("notificationBadge")) {
       return;
     }
@@ -823,7 +834,7 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
           break;
         default:
           if (tray) tray.setImage(trayNotificationIcon);
-          mainWindow.setOverlayIcon(mainNotificationIcon, "Notification badge");
+          mainWindow?.setOverlayIcon(mainNotificationIcon, "Notification badge");
           break;
       }
     } else {
@@ -833,7 +844,7 @@ function addIPCHandlers(mainWindow: BrowserWindow) {
           break;
         default:
           if (tray) tray.setImage(trayIcon);
-          mainWindow.setOverlayIcon(null, "Notification badge empty");
+          mainWindow?.setOverlayIcon(null, "Notification badge empty");
           break;
       }
     }
@@ -883,21 +894,21 @@ function getManualScriptsMenuSignature() {
   );
 }
 
-function refreshApplicationMenu(mainWindow: BrowserWindow) {
+function refreshApplicationMenu() {
   lastMenuScriptsSignature = getManualScriptsMenuSignature();
   const menu = getLocalizedMainMenu();
   Menu.setApplicationMenu(menu);
-  mainWindow.webContents.send("reload-custom-title-bar");
+  getActiveMainWindow()?.webContents.send("reload-custom-title-bar");
 }
 
-function refreshMenuIfScriptsChanged(mainWindow: BrowserWindow) {
+function refreshMenuIfScriptsChanged() {
   if (!isI18NInitialized) return;
   const nextSignature = getManualScriptsMenuSignature();
   if (nextSignature === lastMenuScriptsSignature) return;
-  refreshApplicationMenu(mainWindow);
+  refreshApplicationMenu();
 }
 
-async function initializeI18N(mainWindow: BrowserWindow) {
+async function initializeI18N() {
   electronI18N.setLanguageChangeCallback((language) => {
     electronSettingsStore.set("language", {
       value: language,
@@ -906,8 +917,8 @@ async function initializeI18N(mainWindow: BrowserWindow) {
 
   electronI18N.setLanguageLoadedCallback(() => {
     isI18NInitialized = true;
-    refreshApplicationMenu(mainWindow);
-    mainWindow.webContents.send("reload-translations");
+    refreshApplicationMenu();
+    getActiveMainWindow()?.webContents.send("reload-translations");
   });
 
   try {
@@ -1158,7 +1169,7 @@ function getLocalizedMainMenu() {
             const window = getActiveMainWindow();
             if (window) {
               window.webContents.send("translucent-ui-changed", next);
-              refreshApplicationMenu(window);
+              refreshApplicationMenu();
             }
           },
           id: "toggle-translucent-ui",
