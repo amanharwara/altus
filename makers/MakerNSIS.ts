@@ -21,6 +21,7 @@ export default class MakerNSIS extends MakerBase<MakerOptions> {
     const outPath = path.resolve(makeDir, `nsis`);
     const tmpPath = path.resolve(makeDir, `nsis/${targetArch}-tmp`);
     const result: Array<string> = [];
+    const archSuffix = targetArch === "arm64" ? "-arm64" : "";
 
     log(`Emptying directories: ${tmpPath}, ${outPath}`);
     await fs.emptyDir(tmpPath);
@@ -52,7 +53,8 @@ export default class MakerNSIS extends MakerBase<MakerOptions> {
               "assets",
               "installerSidebar.bmp"
             ),
-            artifactName: "${productName}-Setup-${version}.${ext}",
+            artifactName:
+              "${productName}-Setup-${version}" + archSuffix + ".${ext}",
             allowToChangeInstallationDirectory: true,
           },
           publish: null,

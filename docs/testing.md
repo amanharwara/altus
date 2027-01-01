@@ -26,8 +26,9 @@ need no display server, Electron process, network or WhatsApp account.
 The Verify workflow runs type checking, lint and coverage for pushes and pull
 requests. Separate platform jobs run `yarn make` to build AppImage, NSIS and DMG
 artifacts, then launch the packaged application on Linux x64, Windows x64,
-macOS Intel and macOS Apple Silicon. Linux uses Xvfb for its display. Platform
-jobs run independently so a failure on one platform does not cancel the others.
+Windows Arm64, macOS Intel and macOS Apple Silicon. Linux uses Xvfb for its
+display. Platform jobs run independently so a failure on one platform does not
+cancel the others.
 Coverage is uploaded even on failure; each platform also uploads startup logs
 and a screenshot from the smoke check under `out/smoke/`.
 
