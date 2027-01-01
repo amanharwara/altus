@@ -6,7 +6,9 @@
 
 ### Windows
 
-- Download the `.exe` file from the [latest release](https://github.com/amanharwara/altus/releases/latest)
+- Download one of the `.exe` files from the [latest release](https://github.com/amanharwara/altus/releases/latest)
+  - For most PCs, download the regular `.exe` file
+  - If your PC has an Arm processor (e.g. Snapdragon), download the `-arm64.exe` file
 - Run the file and follow the setup wizard
 
 If you see a "Windows protected your PC" error, it's because Altus is not signed. If you have doubts you can verify the file is safe using something like VirusTotal or any other antivirus software.
